@@ -23,6 +23,12 @@ allow-direct-references = true
 [tool.hatch.build.targets.wheel]
 packages = ["parler_bench"]
 
+[tool.uv]
+# descript-audiotools (through parler-tts) needs protobuf<5, and sentencepiece 0.2.1 and later
+# ship generated code that imports google.protobuf.runtime_version (protobuf 5.26+), so the
+# tokenizers fail to load. 0.2.0 works with protobuf 4.
+constraint-dependencies = ["sentencepiece<0.2.1"]
+
 [tool.uv.sources]
 torch = { index = "pytorch-cpu" }
 
