@@ -6,7 +6,7 @@
 # Edge rels:  depends_on, calls, produces, consumes, constrained_by,
 #             decided_by, mitigates, documented_in, delivered_in, compatible_with
 schema_version: 1
-updated: 2026-11-27
+updated: 2026-12-08
 
 nodes:
   # --- constraints (CLAUDE.md) ---
@@ -120,6 +120,7 @@ nodes:
   - {id: doc_runbook_m3b, type: doc, label: "M3b run runbook", path: docs/runbooks/run-m3b.md}
   - {id: doc_plan_m3b, type: doc, label: "M3b plan", path: docs/superpowers/plans/2026-11-24-m3b-languages-and-real-audio.md}
   - {id: doc_runbook_record_real, type: doc, label: "Real recordings runbook", path: docs/runbooks/record-real.md}
+  - {id: doc_review_m3b, type: doc, label: "M3b review", path: docs/reviews/2026-12-08-m3b-review.md}
   - {id: doc_review_m3a, type: doc, label: "M3a review", path: docs/reviews/2026-11-24-m3a-review.md}
   - {id: doc_pipecat_evals, type: doc, label: "pipecat.evals note", path: docs/research/2026-11-16-pipecat-evals-note.md}
 
@@ -354,6 +355,7 @@ edges:
   - {from: d20, to: doc_spec, rel: documented_in}
   - {from: d21, to: doc_spec, rel: documented_in}
   - {from: m3, to: doc_plan_m3b, rel: documented_in}
+  - {from: m3, to: doc_review_m3b, rel: documented_in}
   - {from: m3, to: doc_runbook_record_real, rel: documented_in}
   - {from: call_driver, to: m3, rel: delivered_in}
   - {from: transport_codec, to: m3, rel: delivered_in}

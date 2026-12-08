@@ -8,7 +8,7 @@
 - **Normaliser.** It becomes language-aware: `normalize(text, language)`. Each script gets its own romaniser (Devanagari and Kannada through indic-transliteration; Tamil through Parakh's own table, because indic-transliteration's Tamil output is unusable). Each language gets its own number words and variants. The Hinglish behaviour stays exactly as it is.
 - **Agent.** The clinic agent gains language profiles (STT language hint and TTS voice) and a local faster-whisper STT mode.
 - **Real recordings.** A recorded turn replaces the TTS clip. The driver refuses to send a recorded frame unless the agent is on loopback and reports local STT.
-- **Parler.** Parler and its torch stack live in a separate uv project, `tools/parler_bench/`, outside Parakh's lock and CI. Parakh reaches it only through a subprocess held under the heavy-model lock.
+- **Parler.** Parler and its torch stack live in a separate uv project, `tools/parler_bench/`, outside Parakh's lock and CI. Parakh reaches it only through a subprocess that holds the heavy-model lock itself.
 
 **Tech Stack:** Python 3.11, uv, pydantic v2, Typer, indic-transliteration, jiwer, hypothesis, httpx, edge-tts (`kn-IN`, `ta-IN` voices), pipecat-ai 1.16.0 with the `whisper` extra (faster-whisper on CPU, int8), psutil. In `tools/parler_bench/` only: torch (CPU), transformers and parler-tts.
 
@@ -483,7 +483,7 @@ The controller runs this task. It needs Yatin's Hugging Face token and a 3.75 GB
 **Interfaces:**
 - `CallerVoice.engine: Literal["edge-tts", "parler"] = "edge-tts"`. For `parler`, `voice` is a speaker name from the model card, such as `Rohit`.
 - `class ParlerEngine` implements `TTSEngine`, with `name = "parler"` and `version` set to the tool's pinned parler-tts commit plus the model revision.
-  - `synthesize` batches the scenario's turns. It runs the tool's `synth` entry point (`uv run --project tools/parler_bench python -m parler_bench.synth --in <json> --out <dir>`) under `heavy_model_lock("parler tts build")`. Exactly one process may hold the lock, because it is not re-entrant: if `ParlerEngine` holds it, `synth` takes none; the M3b final review recommends the reverse, with `synth`, the process that loads the model, as the holder.
+  - `synthesize` batches the scenario's turns. It runs the tool's `synth` entry point (`uv run --project tools/parler_bench python -m parler_bench.synth --in <json> --out <dir>`). `synth`, the process that loads the model, holds the heavy-model lock, and `ParlerEngine` takes none, because the lock is not re-entrant (corrected after the M3b final review).
   - It returns WAV bytes, which the cache decodes like MP3.
   - The text is synthetic and the model runs locally, so `remote_call` is not needed.
 - The cache key already includes the engine name and version, so Parler and edge-tts clips never collide.

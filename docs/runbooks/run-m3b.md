@@ -197,7 +197,7 @@ The procedure:
 
 What the real runs showed:
 - **Real speech roughly doubles the loose WER.** The mean is 61.3 % against 33.8 % synthetic: 55.4 % against 32.0 % under `clean`, and 67.1 % against 35.7 % under `phone`.
-- **Hindi number words suffer most.** local Whisper wrote the spoken "nau aath saat" as Devanagari words that the normaliser does not read as 9, 8, 7, so `hindi-numbers` scored 77.8 % and 88.9 % against 25.9 % and 33.3 % synthetic.
+- **Hindi number words suffer most.** Local Whisper wrote the spoken "nau aath saat" as Devanagari words that the normaliser does not read as 9, 8, 7, so `hindi-numbers` scored 77.8 % and 88.9 % against 25.9 % and 33.3 % synthetic.
 - **Local `small` is far weaker than Groq's `whisper-large-v3-turbo`.** On synthetic audio, these scenarios scored 23 to 46 % locally, against a pack mean of 6.3 % with Groq in M3a. Real-run WER therefore measures the local model as much as the speech.
 - **Latency is set by local STT.** The p50 was 4.3 to 6.0 s for real and synthetic runs alike.
 - **Two failures came from the agent, not the recordings.** In `5ad1c9de/b4041497` (the first `book` clean try), Groq rejected the agent LLM's tool call (`attempted to call tool 'available_slots<|channel|>commentary'`), so the agent never replied; `--resume` re-ran it as `d76a5095`. In the synthetic `correction` phone call, a late local transcript ("3-4-4", the end of the number turn) counted as the caller speaking again and cancelled the agent's reply.
