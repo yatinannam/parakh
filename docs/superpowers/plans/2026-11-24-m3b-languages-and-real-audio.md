@@ -458,7 +458,7 @@ The controller runs this task. It needs Yatin's Hugging Face token and a 3.75 GB
   - No agent with `--stt local` is running.
   - Free memory is at least 7 GB; close Chrome if needed.
   - Run `uv sync --project tools/parler_bench` (it downloads torch CPU).
-- [ ] **Step 3: Run.** Run the benchmark under the lock: `uv run parakh heavy run parler-bench -- uv run --project tools/parler_bench python -m parler_bench --out tools/parler_bench/out`. Then run `uv run python -m tools.whisper_check tools/parler_bench/out`, which makes 7 Groq STT requests on synthetic audio.
+- [ ] **Step 3: Run.** Run the benchmark, which takes the heavy-model lock itself: `uv run --project tools/parler_bench python -m parler_bench --out tools/parler_bench/out`. (Corrected after the M3b final review: the lock is not re-entrant, so the benchmark under `parakh heavy run` fails at once with `HeavyModelBusy`.) Then run `uv run python -m tools.whisper_check tools/parler_bench/out`, which makes 7 Groq STT requests on synthetic audio.
 - [ ] **Step 4: Write the research note.**
   - Hardware and free memory.
   - Each sentence's RTF.
@@ -483,7 +483,7 @@ The controller runs this task. It needs Yatin's Hugging Face token and a 3.75 GB
 **Interfaces:**
 - `CallerVoice.engine: Literal["edge-tts", "parler"] = "edge-tts"`. For `parler`, `voice` is a speaker name from the model card, such as `Rohit`.
 - `class ParlerEngine` implements `TTSEngine`, with `name = "parler"` and `version` set to the tool's pinned parler-tts commit plus the model revision.
-  - `synthesize` batches the scenario's turns. It runs the tool's `synth` entry point (`uv run --project tools/parler_bench python -m parler_bench.synth --in <json> --out <dir>`) under `heavy_model_lock("parler tts build")`.
+  - `synthesize` batches the scenario's turns. It runs the tool's `synth` entry point (`uv run --project tools/parler_bench python -m parler_bench.synth --in <json> --out <dir>`) under `heavy_model_lock("parler tts build")`. Exactly one process may hold the lock, because it is not re-entrant: if `ParlerEngine` holds it, `synth` takes none; the M3b final review recommends the reverse, with `synth`, the process that loads the model, as the holder.
   - It returns WAV bytes, which the cache decodes like MP3.
   - The text is synthetic and the model runs locally, so `remote_call` is not needed.
 - The cache key already includes the engine name and version, so Parler and edge-tts clips never collide.

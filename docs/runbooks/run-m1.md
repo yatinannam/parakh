@@ -6,7 +6,7 @@ Only synthetic data leaves the laptop: the scenario text goes to edge-tts, its s
 
 ## Before you start
 
-- `uv sync --all-groups` once. It installs the `agent` group (`pipecat-ai[websocket,silero,groq]`).
+- `uv sync --all-groups` once. It installs the `agent` group (`pipecat-ai[websocket,silero,groq,whisper]`; `whisper` since M3b).
 - `ffmpeg -version` works. Parakh refuses to run without it.
 - `.env` holds `GROQ_API_KEY`. Check it with `uv run python -m tools.check_keys`; see [`api-keys.md`](api-keys.md).
 
