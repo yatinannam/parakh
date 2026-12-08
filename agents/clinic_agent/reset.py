@@ -117,6 +117,8 @@ class _TunedWhisper:
     def __getattr__(self, name: str) -> Any:
         # Everything else is the model's own, such as supported_languages, which Pipecat's
         # language check reads; hidden, the check would pass an English-only model.
+        if name == "_model":  # not set yet, as in copy(): fail instead of recursing
+            raise AttributeError(name)
         return getattr(self._model, name)
 
 

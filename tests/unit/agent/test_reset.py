@@ -1,4 +1,5 @@
 import array
+import copy
 import warnings
 from typing import Any
 
@@ -121,6 +122,13 @@ async def test_local_stt_decodes_without_temperature_fallback(
     assert call["temperature"] == 0.0
     assert call["without_timestamps"] is True
     assert call["language"] == "hi"
+
+
+def test_tuned_whisper_can_be_copied() -> None:
+    # copy() builds the wrapper without __init__; forwarding must not recurse on _model.
+    original = reset_module._TunedWhisper(FakeWhisperModel("small"))
+    clone = copy.copy(original)
+    assert clone.transcribe(b"") == ([], None)
 
 
 class _EnglishOnlyModel(FakeWhisperModel):
