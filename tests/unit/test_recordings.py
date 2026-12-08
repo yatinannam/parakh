@@ -196,6 +196,25 @@ def test_status_checks_pace_and_silence(tmp_path: Path) -> None:
     )
 
 
+def test_status_reports_a_file_error_without_a_traceback(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _, root, file = setup(tmp_path)
+    fill(root, [1, 2, 3, 4])
+
+    def unreadable(path: Path, rate: int) -> object:
+        raise PermissionError(13, "Permission denied", str(path))
+
+    monkeypatch.setattr("parakh.tts.recordings.decode_file_to_pcm16", unreadable)
+    args = ["recordings", "status", str(file), "--real-dir", str(root)]
+    result = CliRunner().invoke(app, args)
+    assert result.exit_code == 2, result.output
+    assert result.exception is None or isinstance(result.exception, SystemExit)
+    errors = [line for line in result.output.splitlines() if " ERROR " in line]
+    assert len(errors) == 4
+    assert "cannot read" in errors[0] and "Permission denied" in errors[0]
+
+
 def test_replaced_take_with_an_older_mtime_is_not_served_from_the_cache(tmp_path: Path) -> None:
     scenario, root, _ = setup(tmp_path)
     fill(root, [1, 2, 3, 4])

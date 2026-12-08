@@ -123,6 +123,23 @@ async def test_local_stt_decodes_without_temperature_fallback(
     assert call["language"] == "hi"
 
 
+class _EnglishOnlyModel(FakeWhisperModel):
+    supported_languages = ["en"]
+
+
+def test_local_stt_refuses_a_model_without_the_profile_language(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # An .en model would transcribe a Kannada caller as fluent English instead of failing.
+    monkeypatch.setattr(reset_module, "WhisperModel", _EnglishOnlyModel)
+    with pytest.raises(ValueError, match="cannot transcribe"):
+        ClinicLocalSTT(
+            device="cpu",
+            compute_type="int8",
+            settings=ClinicLocalSTT.Settings(model="small.en", language=Language("kn")),
+        )
+
+
 def test_reset_mixin_on_both_services() -> None:
     assert issubclass(ClinicSTT, ResettableSTTMixin)
     assert issubclass(ClinicLocalSTT, ResettableSTTMixin)

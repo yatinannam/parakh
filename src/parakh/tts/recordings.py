@@ -134,6 +134,10 @@ def check_recordings(scenario: Scenario, root: Path = REAL_ROOT) -> list[TurnChe
         except RecordingError as exc:
             checks.append(TurnCheck(error=str(exc), warning=None))
             continue
+        except OSError as exc:  # reading the file, or writing its decoded copy
+            reason = exc.strerror or type(exc).__name__
+            checks.append(TurnCheck(error=f"cannot read or cache {path}: {reason}", warning=None))
+            continue
         checks.append(TurnCheck(error=None, warning=pace_warning(turn.say, clip.speech_end_ms)))
     return checks
 

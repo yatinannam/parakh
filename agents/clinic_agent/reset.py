@@ -114,6 +114,11 @@ class _TunedWhisper:
     def transcribe(self, audio: Any, **kwargs: Any) -> Any:
         return self._model.transcribe(audio, **LOCAL_DECODE, **kwargs)
 
+    def __getattr__(self, name: str) -> Any:
+        # Everything else is the model's own, such as supported_languages, which Pipecat's
+        # language check reads; hidden, the check would pass an English-only model.
+        return getattr(self._model, name)
+
 
 class ClinicLocalSTT(ResettableSTTMixin, WhisperSTTService):
     """Local faster-whisper STT with the per-call reset. Audio never leaves the laptop."""
@@ -127,7 +132,7 @@ class ClinicLocalSTT(ResettableSTTMixin, WhisperSTTService):
             compute_type=self._compute_type,
             cpu_threads=LOCAL_CPU_THREADS,
         )
-        # run_stt calls only transcribe(), which _TunedWhisper provides.
+        # _TunedWhisper adds the decode options to transcribe() and forwards the rest.
         self._model = cast("WhisperModel", _TunedWhisper(model))
         unsupported = self._unsupported_language()
         if unsupported:

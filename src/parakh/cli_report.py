@@ -173,7 +173,7 @@ def recordings_status(
             scenario = load_scenario(file)
             status = recording_status(scenario, real_dir)
             checks = check_recordings(scenario, real_dir)
-        except (ScenarioError, RecordingError) as exc:
+        except (ScenarioError, RecordingError, OSError) as exc:
             raise fail(str(exc)) from exc
         if len(files) > 1:
             typer.echo(scenario.id)
