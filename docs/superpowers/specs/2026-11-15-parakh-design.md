@@ -215,7 +215,7 @@ Parakh talks to it through the `EndStateAdapter` protocol in `src/parakh/adapter
 
 Per run, with `--hms URL`:
 - Before the call, Parakh resets the HMS with the scenario's seed and clock. A failed reset gives status `hms_error`, no call, and exit 2.
-- After the call, with an `expect`, it reads `GET /state` and scores the end state (6.7). Every report built from a call is scored, except `interrupted` and `hms_error`. A failed state read gives `task_success.status = "error"` and exit 2.
+- After the call, with an `expect`, it reads `GET /state` and scores the end state (6.7). Every report built from a call is scored, except `interrupted`, `hms_error` and `agent_unreachable` (no call was made, so the end state says nothing about the agent). A failed state read gives `task_success.status = "error"` and exit 2.
 - Without an adapter, `task_success` is null and the run warns `task success not scored: no HMS (--hms)`. That is not a failure.
 - The preflight checks the HMS once and exits 2, before any run directory, if it is unreachable. A batch continues after an `hms_error`.
 

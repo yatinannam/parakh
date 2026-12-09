@@ -95,7 +95,7 @@ On 2026-12-09, Parakh `0c45666` ran batch `c206d524`: the 14 Hinglish scenarios 
 
 Findings:
 - **Task success: 1 of 14.** Only the Devanagari scenario booked the right appointment. In M3a, too, it was the only scenario the judge rated as reaching its goal.
-- **The judge and the end state agree on the ordering.** The passing call got task progress 5. The failures got 1 to 3, Every failed call that booked something got 2 or 3. Of the 8 that booked nothing, 7 got 1 and `slow-caller` got 2.
+- **The judge and the end state agree on the ordering.** The passing call got task progress 5. The failures got 1 to 3. Every failed call that booked something got 2 or 3. Of the 8 that booked nothing, 7 got 1 and `slow-caller` got 2.
 - **The end state catches what a transcript reading misses.** Five calls booked a wrong slot, a wrong date, or an invented phone number. In `english-heavy`, the LLM put `1234567890` in the booking, a number the caller never said.
 - **Most failures never reach a booking.** In 8 calls nothing was booked. The agent keeps asking for the phone number (for example, "Could you please give me a 10-digit phone number?" in `bargein-correction`), or the scripted caller's next line does not answer its question. The scripted caller cannot adapt, so this is the expected ceiling of a fixed script, not a Parakh fault (D23).
 - **The HMS refused bad bookings, as it should.** It refused Doctor Rao at 15:00 (`time must be HH:MM on a 30-minute slot between 09:00 and 12:00`) and a 9-digit phone number. The agent used `cancel_appointment` in at least one call.

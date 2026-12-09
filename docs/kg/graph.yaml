@@ -132,6 +132,7 @@ nodes:
   - {id: doc_parler_bench, type: doc, label: "Parler benchmark note", path: docs/research/2026-12-09-parler-benchmark.md}
   - {id: doc_plan_m4, type: doc, label: "M4 plan", path: docs/superpowers/plans/2026-12-09-m4-hms-and-e2e.md}
   - {id: doc_runbook_m4, type: doc, label: "M4 run runbook", path: docs/runbooks/run-m4.md}
+  - {id: doc_review_m4, type: doc, label: "M4 review", path: docs/reviews/2026-12-09-m4-review.md}
 
   # --- milestones ---
   - {id: m0, type: milestone, label: "M0 Foundations + Task 1 run", summary: "Complete 2026-11-16: repo hygiene, CI, tools, Groq key check, Calibrate text sim on free models, final verdict."}
@@ -411,6 +412,7 @@ edges:
   - {from: d23, to: doc_spec, rel: documented_in}
   - {from: m4, to: doc_plan_m4, rel: documented_in}
   - {from: m4, to: doc_runbook_m4, rel: documented_in}
+  - {from: m4, to: doc_review_m4, rel: documented_in}
   - {from: mock_hms, to: doc_runbook_m4, rel: documented_in}
   - {from: end_state_adapter, to: doc_runbook_m4, rel: documented_in}
   - {from: thresholds, to: doc_runbook_m4, rel: documented_in}
