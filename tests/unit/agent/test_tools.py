@@ -55,4 +55,10 @@ def test_available_slots_excludes_booked_and_unknown() -> None:
 
 def test_tool_schemas_names() -> None:
     names = {tool.name for tool in tool_schemas().standard_tools}
-    assert names == {"book_appointment", "available_slots"}
+    assert names == {"book_appointment", "available_slots", "cancel_appointment"}
+
+
+def test_schemas_include_cancel() -> None:
+    schema = next(t for t in tool_schemas().standard_tools if t.name == "cancel_appointment")
+    assert schema.required == ["id"]
+    assert schema.properties["id"]["type"] == "string"

@@ -65,3 +65,11 @@ def test_prompt_keeps_replies_in_the_voice_scripts(profile: str, scripts: str) -
         "If the caller's words reach you in another script, such as Arabic, treat it as a "
         f"transcription error and still reply in {scripts}." in prompt
     )
+
+
+def test_prompt_has_cancel_rule() -> None:
+    assert (
+        "If the caller changes a detail after you booked, cancel that booking with "
+        "cancel_appointment, using the id book_appointment returned, then book again."
+        in system_prompt(load_config())
+    )

@@ -75,9 +75,15 @@ def _run_main(monkeypatch: pytest.MonkeyPatch, argv: list[str]) -> dict[str, Any
     monkeypatch.setattr(clinic_main.httpx, "get", lambda *_a, **_k: _Response())
 
     async def fake_serve(
-        config: Any, key: str, host: str, port: int, stt_mode: str = "groq"
+        config: Any,
+        key: str,
+        host: str,
+        port: int,
+        stt_mode: str = "groq",
+        hms_url: str | None = None,
     ) -> None:
         seen["served"].append(stt_mode)
+        seen["hms_url"] = hms_url
         seen["lock_held"] = LOCK_PATH.exists()
 
     monkeypatch.setattr(clinic_main, "_serve", fake_serve)
@@ -125,3 +131,19 @@ def test_local_stt_busy_exits_2(
     assert err.value.code == 2
     assert "parler bench" in capsys.readouterr().err
     assert seen["served"] == []
+
+
+def test_main_rejects_bad_hms_url(monkeypatch: pytest.MonkeyPatch, tmp_path: Any) -> None:
+    monkeypatch.chdir(tmp_path)
+    seen = _run_main(monkeypatch, ["--stt", "local", "--hms", "ftp://x"])
+    with pytest.raises(SystemExit) as err:
+        clinic_main.main()
+    assert err.value.code == 2
+    assert seen["served"] == []
+
+
+def test_main_passes_hms_url(monkeypatch: pytest.MonkeyPatch, tmp_path: Any) -> None:
+    monkeypatch.chdir(tmp_path)
+    seen = _run_main(monkeypatch, ["--stt", "local", "--hms", "http://127.0.0.1:8770"])
+    clinic_main.main()
+    assert seen["hms_url"] == "http://127.0.0.1:8770"

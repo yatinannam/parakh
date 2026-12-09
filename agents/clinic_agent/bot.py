@@ -1,6 +1,9 @@
 """Pipecat pipeline for the Parakh Clinic test agent."""
 
 import importlib.metadata
+import inspect
+from collections.abc import Callable, Mapping
+from typing import Any
 
 from pipecat.audio.vad.silero import SileroVADAnalyzer
 from pipecat.frames.frames import InterruptionWorkerFrame, LLMRunFrame
@@ -24,6 +27,7 @@ from pipecat.transports.websocket.server import (
 )
 
 from agents.clinic_agent.config import AgentConfig
+from agents.clinic_agent.hms_client import HmsClient
 from agents.clinic_agent.prompt import system_prompt
 from agents.clinic_agent.reset import ClinicLocalSTT, ClinicSTT, ClinicVAD
 from agents.clinic_agent.tools import BookingStore, tool_schemas
@@ -33,12 +37,20 @@ from parakh.tts.engine import EdgeTTSEngine
 PIPECAT_VERSION = importlib.metadata.version("pipecat-ai")
 
 
+async def _call(method: Callable[..., Any], arguments: Mapping[str, Any]) -> Any:
+    result = method(**arguments)
+    if inspect.isawaitable(result):
+        result = await result
+    return result
+
+
 def build_task(
     config: AgentConfig,
     groq_api_key: str,
     host: str = "127.0.0.1",
     port: int = 8765,
     stt_mode: str = "groq",
+    hms_url: str | None = None,
 ) -> tuple[PipelineWorker, SingleClientWebsocketServerTransport]:
     rate = config.sample_rate
     transport = SingleClientWebsocketServerTransport(
@@ -78,16 +90,23 @@ def build_task(
         ),
     )
     store = BookingStore()
+    # With an HMS the tools call it over HTTP (Parakh resets it); otherwise the in-memory store.
+    hms = HmsClient(hms_url) if hms_url else None
+    backend: BookingStore | HmsClient = hms if hms is not None else store
 
     async def book_appointment(params: FunctionCallParams) -> None:
-        await params.result_callback(store.book_appointment(**params.arguments))
+        await params.result_callback(await _call(backend.book_appointment, params.arguments))
 
     async def available_slots(params: FunctionCallParams) -> None:
-        slots = store.available_slots(**params.arguments)
+        slots = await _call(backend.available_slots, params.arguments)
         await params.result_callback({"slots": slots})
+
+    async def cancel_appointment(params: FunctionCallParams) -> None:
+        await params.result_callback(await _call(backend.cancel_appointment, params.arguments))
 
     llm.register_function("book_appointment", book_appointment)
     llm.register_function("available_slots", available_slots)
+    llm.register_function("cancel_appointment", cancel_appointment)
 
     tts = EdgeTTSService(engine=EdgeTTSEngine(), voice=config.tts_voice, sample_rate=rate)
     context = LLMContext(tools=tool_schemas())
@@ -140,6 +159,8 @@ def build_task(
                 "llm_model": config.llm_model,
                 "tts_voice": config.tts_voice,
                 "pipecat": PIPECAT_VERSION,
+                "backend": "hms" if hms_url else "memory",
+                "clock": config.clock,
             }
         }
         await task.queue_frames([RTVIServerMessageFrame(data=info), LLMRunFrame()])

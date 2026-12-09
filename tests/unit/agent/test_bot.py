@@ -76,7 +76,7 @@ def test_pipeline_order_and_tools(monkeypatch: pytest.MonkeyPatch) -> None:
         LLMAssistantAggregator,
     ]
     llm = next(p for p in listed if isinstance(p, GroqLLMService))
-    assert {"book_appointment", "available_slots"} <= set(llm._functions)  # type: ignore[attr-defined]
+    assert {"book_appointment", "available_slots", "cancel_appointment"} <= set(llm._functions)  # type: ignore[attr-defined]
 
 
 async def test_connect_queues_agent_info_then_greeting(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -273,3 +273,15 @@ async def test_local_stt_selected(
 
 def test_groq_stt_is_default() -> None:
     assert bot.build_task(load_config(), "test-key")[0] is not None
+
+
+async def test_agent_info_reports_backend_and_clock(monkeypatch: pytest.MonkeyPatch) -> None:
+    config = load_config()
+    for url, backend in ((None, "memory"), ("http://127.0.0.1:8770", "hms")):
+        task, transport = bot.build_task(config, "test-key", hms_url=url)
+        seen = _spy_frames(task, monkeypatch)
+        await _handler(transport, "on_client_connected")(transport, object())
+        assert isinstance(seen[0], RTVIServerMessageFrame)
+        info = seen[0].data["agent_info"]
+        assert info["backend"] == backend
+        assert info["clock"] == config.clock

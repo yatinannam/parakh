@@ -43,10 +43,12 @@ def _valid_date(value: str) -> bool:
 class BookingStore:
     def __init__(self) -> None:
         self._booked: dict[tuple[str, str, str], dict[str, str]] = {}
+        self._issued = 0
 
     def reset(self) -> None:
         """Forget every booking, for the next call."""
         self._booked.clear()
+        self._issued = 0
 
     def available_slots(self, doctor: str, date: str) -> list[str]:
         hours = DOCTOR_HOURS.get(doctor)
@@ -78,9 +80,17 @@ class BookingStore:
         key = (doctor, date, _fmt(minutes))
         if key in self._booked:
             return {"ok": False, "error": "time slot is already booked"}
-        booking_id = f"bk-{len(self._booked) + 1:03d}"
+        self._issued += 1
+        booking_id = f"bk-{self._issued:03d}"
         self._booked[key] = {"id": booking_id, "phone": digits}
         return {"ok": True, "id": booking_id}
+
+    def cancel_appointment(self, id: str) -> dict[str, Any]:  # noqa: A002
+        for key, booking in self._booked.items():
+            if booking["id"] == id:
+                del self._booked[key]
+                return {"ok": True}
+        return {"ok": False, "error": "no booking with that id"}
 
 
 def tool_schemas() -> ToolsSchema:
@@ -108,6 +118,12 @@ def tool_schemas() -> ToolsSchema:
                     "phone": {"type": "string", "description": "10-digit phone number."},
                 },
                 required=["doctor", "date", "time", "phone"],
+            ),
+            FunctionSchema(
+                name="cancel_appointment",
+                description="Cancel a booking, using the id that book_appointment returned.",
+                properties={"id": {"type": "string", "description": "Booking id."}},
+                required=["id"],
             ),
         ]
     )

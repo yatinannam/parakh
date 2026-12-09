@@ -5,6 +5,7 @@ import asyncio
 import contextlib
 import os
 import sys
+from urllib.parse import urlsplit
 
 import httpx
 from dotenv import dotenv_values
@@ -33,7 +34,16 @@ def main() -> None:
         default="groq",
         help="Speech-to-text: Groq (remote) or local faster-whisper (needed for real audio).",
     )
+    parser.add_argument(
+        "--hms",
+        default=None,
+        metavar="URL",
+        help="Book through this mock HMS (http or https) instead of in memory.",
+    )
     args = parser.parse_args()
+    if args.hms is not None and urlsplit(args.hms).scheme not in ("http", "https"):
+        _fail("--hms must be an http or https URL.")
+        return
 
     key = dotenv_values(".env").get("GROQ_API_KEY") or os.environ.get("GROQ_API_KEY")
     if not key:
@@ -61,15 +71,20 @@ def main() -> None:
         if args.stt == "local":
             try:
                 with heavy_model_lock("clinic-agent local STT"):
-                    asyncio.run(_serve(config, key, args.host, args.port, args.stt))
+                    asyncio.run(_serve(config, key, args.host, args.port, args.stt, args.hms))
             except HeavyModelBusy as exc:
                 _fail(str(exc))
         else:
-            asyncio.run(_serve(config, key, args.host, args.port, args.stt))
+            asyncio.run(_serve(config, key, args.host, args.port, args.stt, args.hms))
 
 
 async def _serve(
-    config: AgentConfig, key: str, host: str, port: int, stt_mode: str = "groq"
+    config: AgentConfig,
+    key: str,
+    host: str,
+    port: int,
+    stt_mode: str = "groq",
+    hms_url: str | None = None,
 ) -> None:
     """Serve calls until interrupted.
 
@@ -81,7 +96,9 @@ async def _serve(
     """
     current = asyncio.current_task()
     while True:
-        task, _transport = build_task(config, key, host=host, port=port, stt_mode=stt_mode)
+        task, _transport = build_task(
+            config, key, host=host, port=port, stt_mode=stt_mode, hms_url=hms_url
+        )
         runner = WorkerRunner(handle_sigint=False)
         await runner.add_workers(task)
         await runner.run()

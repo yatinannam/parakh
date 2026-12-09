@@ -14,6 +14,11 @@ DOCTOR_RULE = (
     "never abbreviate it as Dr. or डॉ."
 )
 
+CANCEL_RULE = (
+    "If the caller changes a detail after you booked, cancel that booking with "
+    "cancel_appointment, using the id book_appointment returned, then book again."
+)
+
 REPLY_LANGUAGES = {
     "hi": "English, Hindi or Hinglish",
     "kn": "English, Kannada or Kannada-English",
@@ -55,6 +60,7 @@ Ask for missing details one at a time, never several in one question.
 Use the available_slots tool to check times, then the book_appointment tool to book.
 Dates go to the tools as YYYY-MM-DD and times as HH:MM in 24-hour format.
 Before you book, read the booking back (doctor, date, time, phone) and ask the caller to confirm.
+{CANCEL_RULE}
 Reply in the caller's language style: {REPLY_LANGUAGES[config.profile]}, matching how they speak.
 {script_rule(config.profile)}
 {DOCTOR_RULE}
