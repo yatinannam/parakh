@@ -38,6 +38,9 @@ def test_date_unchanged():
     ("fn", "v"),
     [
         (normalize_phone, "12345"),
+        (normalize_phone, "abc9845012345"),
+        (normalize_phone, "98450 12345 ext 4"),
+        (normalize_phone, "98450+12345"),
         (normalize_time, "25:00"),
         (normalize_time, "10:3"),
         (normalize_time, "ten"),
