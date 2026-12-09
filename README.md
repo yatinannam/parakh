@@ -36,7 +36,7 @@ Agent replied: आपका फोन नंबर 9845012345 है, सही 
 
 Under strict WER every Devanagari word misses its Roman reference, and Whisper wrote the phone number as three groups, so strict WER is 7 errors over 5 reference words. The normaliser turns the reference into `han mera number hai 9845012345` and the transcript into `han mera namabar hai 9845012345`; `number` and `namabar` match on their consonant skeleton `nmbr`, so loose WER is 0.
 
-WER cannot see whether the call achieved its goal. The caller asked for half past ten ("saadhe das baje"); the agent booked 11:00 and, while reading the right phone number back to the caller, stored a different one (from the agent's tool-call log). The deterministic end-state check planned for M4 is built to catch this. The full run log is in the [M1 runbook](docs/runbooks/run-m1.md#the-first-real-run-turn-by-turn).
+WER cannot see whether the call achieved its goal. The caller asked for half past ten ("saadhe das baje"); the agent booked 11:00 and, while reading the right phone number back to the caller, stored a different one (from the agent's tool-call log). The deterministic end-state check, built in M4, catches this. The full run log is in the [M1 runbook](docs/runbooks/run-m1.md#the-first-real-run-turn-by-turn).
 
 ## Results under degradation (M2)
 
@@ -277,7 +277,7 @@ Exit codes of `parakh run`; a batch exits with the highest code of its runs. Eve
 |---|---|
 | 0 | `completed`: every caller turn was played and answered, or the agent hung up after answering the last one, and no threshold failed. |
 | 1 | `agent_hung_up_early`: the agent closed the socket before the first caller turn. Or a `completed` run missed a threshold. |
-| 2 | `hms_error` (the HMS reset failed, so no call was made), a failed HMS state read (`task_success` status `error`), `turn_timeout`, `call_timeout`, `agent_disconnected`, `agent_unreachable`, `protocol_error`, `internal_error`, `rate_limited` (the agent reported a 429; resumable), `interrupted` (Ctrl+C: the partial report and the comparison are written first), `real_data_refused` (a `--real` run whose agent did not prove local speech-to-text; no recorded audio was sent), or any status when the caller could not keep its 20 ms pace (`timing_unreliable`). |
+| 2 | `hms_error` (the HMS reset failed, so no call was made), a failed HMS state read (`task_success` status `error`), `turn_timeout`, `call_timeout`, `agent_disconnected`, `agent_unreachable` (no task success is scored for it), `protocol_error`, `internal_error`, `rate_limited` (the agent reported a 429; resumable), `interrupted` (Ctrl+C: the partial report and the comparison are written first), `real_data_refused` (a `--real` run whose agent did not prove local speech-to-text; no recorded audio was sent), or any status when the caller could not keep its 20 ms pace (`timing_unreliable`). |
 
 Errors found before a call starts (unknown preset, a URL that is not ws:// or wss://, an invalid scenario, ffmpeg missing, caller audio that edge-tts cannot synthesise or ffmpeg cannot decode) print a message without a traceback, write no run directory and exit 2. `tts build` exits 2 the same way for an invalid scenario, a synthesis or decode failure and a missing ffmpeg, and `report` for a `report.json` that is missing, not UTF-8 or not a valid report.
 
@@ -334,8 +334,8 @@ flowchart LR
   normaliser["Script-tolerant normaliser"]
   report["report.json<br/>report.html"]
   compare["compare.html<br/>across presets"]
-  hms["Mock HMS, M4"]
-  task["Task success, M4"]
+  hms["Mock HMS<br/>src/parakh/hms"]
+  task["Task success<br/>end state vs expect"]
   judge["LLM judge, advisory"]
   quota["Quota guard<br/>bucket, daily counter, 429 backoff"]
 
@@ -351,15 +351,16 @@ flowchart LR
   latency --> report
   wer --> report
   report --> compare
-  agent -.->|"tool calls"| hms
-  hms -.-> task
-  task -.-> report
+  agent -->|"tool calls"| hms
+  driver -->|"run --hms: reset (seed, clock) and state"| hms
+  hms --> task
+  task --> report
   recorder --> judge
   judge --> report
   quota --> judge
 ```
 
-Dashed parts are planned (M4). The agent runs as a separate process. Scoring runs after the call ends, so local models never compete with the live call for CPU. Because the transport is Pipecat's standard protobuf frame protocol, Parakh tests an unmodified Pipecat agent. The [knowledge graph](docs/kg/README.md) maps every component, decision, risk and document; the [design spec](docs/superpowers/specs/2026-11-15-parakh-design.md) has the details.
+The agent runs as a separate process. Scoring runs after the call ends, so local models never compete with the live call for CPU. Because the transport is Pipecat's standard protobuf frame protocol, Parakh tests an unmodified Pipecat agent. The [knowledge graph](docs/kg/README.md) maps every component, decision, risk and document; the [design spec](docs/superpowers/specs/2026-11-15-parakh-design.md) has the details.
 
 ## Scenario format
 
@@ -373,9 +374,16 @@ language: hi-en
 domain: clinic
 clock: "2026-11-19T10:00:00+05:30"
 agent_speaks_first: true
+goal: "A successful call books a follow-up with Dr. Rao for kal (2026-11-20) at 10:30 and confirms the phone number 9845012345."
 caller:
   voice: hi-IN-SwaraNeural
   rate: "+0%"
+hms_seed: seeds/clinic_basic.yaml
+expect:
+  hms:
+    appointments:
+      - { doctor_id: dr-rao, date: "2026-11-20", time: "10:30", patient_phone: "9845012345" }
+    exact_count: true
 turns:
   - say: "Hello, mujhe Dr. Rao ke saath follow-up appointment chahiye."
     ref: "hello mujhe doctor rao ke saath follow up appointment chahiye"
@@ -390,13 +398,16 @@ limits: { max_turns: 12, response_timeout_s: 15, call_timeout_s: 180 }
 |---|---|
 | `say` | Text the caller's TTS speaks, in the script the voice reads best. |
 | `ref` | Reference transcript for WER. Defaults to `say`. |
-| `clock` | Frozen "now" for the scenario, with a timezone offset. In M1 the clinic agent reads the same value from its own `config.yaml`. |
+| `clock` | Frozen "now" for the scenario, with a timezone offset. The clinic agent reads the same value from its own `config.yaml`, and with `run --hms` Parakh also sends it to the HMS on reset, so the HMS refuses past slots. |
+| `goal` | One sentence on what a successful call achieves. It goes to the judge and into the report. Optional. |
+| `hms_seed` | Path, relative to the working directory, of the seed file (doctors and their hours) that `run --hms` sends to the HMS on every reset. |
+| `expect` | The end state task success compares with: `expect.hms.appointments` (doctor, date, time and phone, normalised) and `exact_count` (when true, an extra booking fails the task). Needs `hms_seed`. |
 | `agent_speaks_first` | Wait for the agent's greeting (default `true`), or speak after 1 s of silence. |
 | `caller` | edge-tts voice, rate and pitch. |
 | `limits` | `max_turns` (at least 1), `response_timeout_s` (default 8; the Hinglish scenarios use 15, because a reply with two tool calls can take about 9 s) and `call_timeout_s` (finite, above 0). |
 | `barge_in` | On a turn: `{ after_agent_ms: N }` (N of 0 or more) starts the turn N ms into the agent's reply. |
 
-[`scenarios/hinglish/clinic-bargein-hinglish-01.yaml`](scenarios/hinglish/clinic-bargein-hinglish-01.yaml) uses `barge_in: { after_agent_ms: 1200 }` on its second turn. The schema also accepts `hms_seed` and `expect` (M4). All scenario content is synthetic: invented names, numbers and clinics.
+[`scenarios/hinglish/clinic-bargein-hinglish-01.yaml`](scenarios/hinglish/clinic-bargein-hinglish-01.yaml) uses `barge_in: { after_agent_ms: 1200 }` on its second turn. All scenario content is synthetic: invented names, numbers and clinics.
 
 ## Status
 

@@ -45,6 +45,8 @@ All three are optional, and each sets exit code 1 when it fails:
 - `--max-loose-wer 0.30`: loose WER must not exceed 0.30. The value is a fraction; `30` exits 2 with a message.
 - `--require-task-success`: the task must pass.
 
+`--resume` skips pairs whose newest report exited 0, so a resumed batch with stricter thresholds does not re-check those runs. Re-run them without `--resume` to apply new thresholds.
+
 A threshold whose metric is missing also fails, so a run cannot pass silently: `latency p95 unavailable`, `loose WER unavailable`, `task success not scored`. Infrastructure problems stay exit 2 and win over 1: `hms_error`, a failed HMS state read, a timeout, or unreliable timing. A value equal to the limit passes.
 
 ## 4. The `e2e` workflow
@@ -61,7 +63,10 @@ The job ends in one of these ways:
 | `skipped: Groq budget low` | Fewer than 3 times the plan's estimated LLM requests remain today, read from `x-ratelimit-remaining-requests`. Groq exposes no tokens-per-day header, so the token limit is not checked. | Green |
 | `skipped_infra: edge-tts unreachable` | `tts build` failed, or the live uncached probe failed. The agent speaks through edge-tts too, so a cache hit is not enough. | Green |
 | (check output) | `tools/e2e_check.py` passed: 4 reports, none in an infrastructure status, task success scored `pass` or `fail`, and the agent reported the HMS backend. | Green |
-| (check output) | Any check failed. | Red |
+| (check output) | Any check failed. This includes: no run `completed` (every call timed out or disconnected), and any run `rate_limited` (`rate limited: Groq budget exhausted`). | Red |
+| (step error) | The budget request itself failed (exit 2): a missing key, a missing `x-ratelimit-remaining-requests` header, or an HTTP error. | Red |
+| `port <n> did not open within 60 s` | The HMS (8770) or the agent (8765) did not start in time; the last 30 log lines are printed. | Red |
+| `failed: a log held the API key; artifacts withheld` | The log check found the key in a log file, deleted `runs/e2e` and `runs/e2e-logs`, and failed before the upload. | Red |
 
 The job does not require a passing task or any latency value (D23, EC-74). The scripted caller cannot adapt to the agent, so a nightly that required booking success would fail most nights (section 5).
 
@@ -90,7 +95,7 @@ On 2026-12-09, Parakh `0c45666` ran batch `c206d524`: the 14 Hinglish scenarios 
 
 Findings:
 - **Task success: 1 of 14.** Only the Devanagari scenario booked the right appointment. In M3a, too, it was the only scenario the judge rated as reaching its goal.
-- **The judge and the end state agree on the ordering.** The passing call got task progress 5. The failures got 1 to 3, and the higher scores (2 and 3) went to calls that booked something close.
+- **The judge and the end state agree on the ordering.** The passing call got task progress 5. The failures got 1 to 3, Every failed call that booked something got 2 or 3. Of the 8 that booked nothing, 7 got 1 and `slow-caller` got 2.
 - **The end state catches what a transcript reading misses.** Five calls booked a wrong slot, a wrong date, or an invented phone number. In `english-heavy`, the LLM put `1234567890` in the booking, a number the caller never said.
 - **Most failures never reach a booking.** In 8 calls nothing was booked. The agent keeps asking for the phone number (for example, "Could you please give me a 10-digit phone number?" in `bargein-correction`), or the scripted caller's next line does not answer its question. The scripted caller cannot adapt, so this is the expected ceiling of a fixed script, not a Parakh fault (D23).
 - **The HMS refused bad bookings, as it should.** It refused Doctor Rao at 15:00 (`time must be HH:MM on a 30-minute slot between 09:00 and 12:00`) and a 9-digit phone number. The agent used `cancel_appointment` in at least one call.
@@ -102,7 +107,7 @@ Findings:
 ## Troubleshooting
 
 - **`hms_error` with `HMS reset failed: ...`.** The HMS is not running, or not on that URL. Start `parakh hms serve` and check the port. A batch checks the HMS once before the first call and stops with exit 2 if it is unreachable.
-- **`warning: agent does not report an HMS backend`.** The agent was started without `--hms`, so its bookings stay in its own memory and every task fails as `missing`. Restart it with `--hms`.
+- **`warning: agent does not report an HMS backend`.** The agent was started without `--hms`, so its bookings stay in its own memory and every task fails as `missing`. Restart it with `--hms`. The warning appears only with `--hms`, a scenario that has `hms_seed`, and an agent that sent `agent_info`. A run with `agent_unreachable` has no task success (null) and no such warning: fix the agent URL first.
 - **`warning: agent clock <x> does not match scenario clock <y>`.** The agent's `config.yaml` clock differs from the scenario's. Dates such as "kal" will then resolve differently from the expected booking.
 - **Port 8770 in use.** Another HMS is still running. Stop it, or pass `--port` to `hms serve` and the same URL to the agent and to `parakh run`.
 - **`task: error (HMS state read failed: ...)`.** The HMS stopped during the call. The run exits 2; re-run it.

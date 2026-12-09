@@ -183,6 +183,7 @@ flowchart TB
   doc_pipecat_evals[("pipecat.evals note")]
   doc_spec[("Design spec")]
   e2e_workflow["e2e workflow"]
+  end_state_adapter["EndStateAdapter"]
   heavy_lock["Heavy-model lock"]
   judge["LLM judge"]
   m3(("M3 Indic layer + judge"))
@@ -192,6 +193,7 @@ flowchart TB
   parler_bench["Parler benchmark"]
   quota["Quota guard"]
   r_alignment>"Turn alignment"]
+  r_ci_e2e>"e2e CI risks"]
   r_injection>"Judge prompt injection"]
   r_license>"Licence contamination"]
   r_llm_behaviour>"Hosted LLM behaviour"]
@@ -199,6 +201,7 @@ flowchart TB
   r_quota>"Free-tier quota"]
   r_script>"Script/spelling mismatch"]
   r_supply_chain>"Supply chain (CI and hooks)"]
+  r_task_state>"Task state correctness"]
   r_timing>"Timing accuracy"]
   r_windows_install>"Windows install gaps"]
   recordings["Real recordings + gate"]
@@ -207,6 +210,7 @@ flowchart TB
   scenario_pack["Hinglish scenario pack"]
   scenario_pack_kn_ta["Kannada and Tamil packs"]
   score_bargein["Barge-in scorer"]
+  score_task["Task success"]
   score_wer["WER scorer"]
   t_calibrate_eval["Calibrate free-model wrapper"]
   t_check_keys["Key check"]
@@ -252,8 +256,10 @@ flowchart TB
   degrader -->|mitigates| r_license
   e2e_workflow -->|constrained_by| c_secrets
   e2e_workflow -->|decided_by| d23
+  e2e_workflow -->|mitigates| r_ci_e2e
   e2e_workflow -->|mitigates| r_quota
   e2e_workflow -->|mitigates| r_supply_chain
+  end_state_adapter -->|mitigates| r_task_state
   heavy_lock -->|constrained_by| c_cpu
   judge -->|constrained_by| c_synthetic
   judge -->|decided_by| d16
@@ -264,6 +270,7 @@ flowchart TB
   m3 -->|decided_by| d15
   mock_hms -->|decided_by| d22
   mock_hms -->|decided_by| d3
+  mock_hms -->|mitigates| r_task_state
   normalizer -->|decided_by| d19
   normalizer -->|mitigates| r_script
   parler_bench -->|constrained_by| c_free
@@ -283,6 +290,7 @@ flowchart TB
   scenario_pack_kn_ta -->|decided_by| d18
   scenario_pack_kn_ta -->|decided_by| d9
   score_bargein -->|mitigates| r_timing
+  score_task -->|mitigates| r_task_state
   score_wer -->|decided_by| d11
   score_wer -->|mitigates| r_alignment
   t_calibrate_eval -->|constrained_by| c_free
