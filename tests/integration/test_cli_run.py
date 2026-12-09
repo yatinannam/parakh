@@ -121,6 +121,27 @@ def test_run_writes_report(tmp_path: Path) -> None:
     assert "loose WER:" in result.output
 
 
+def test_run_takes_several_scenario_files_in_one_batch(tmp_path: Path) -> None:
+    base = tmp_path / "dir with space"
+    base.mkdir()
+    first = base / "a.yaml"
+    second = base / "b.yaml"
+    first.write_text(SCENARIO, encoding="utf-8")
+    second.write_text(SCENARIO.replace("id: cli-run-01", "id: cli-run-02"), encoding="utf-8")
+    args = ["run", str(first), str(second), "--agent"]
+    opts = ["--cache-dir", str(base / "cache"), "--runs-dir", str(base / "runs"), "--no-judge"]
+    behaviour = FakeBehaviour(transcripts=["one", "two", "three", "four"], connections=2)
+    with background_agent(behaviour) as url:
+        result = CliRunner().invoke(app, [*args, url, *opts])
+    assert result.exit_code == 0, result.output
+    (batch,) = list((base / "runs").iterdir())
+    reports = sorted(batch.glob("*/report.json"))
+    assert len(reports) == 2
+    ids = {json.loads(r.read_text(encoding="utf-8"))["scenario_id"] for r in reports}
+    assert ids == {"cli-run-01", "cli-run-02"}
+    assert (batch / "compare.html").is_file()
+
+
 def test_run_writes_report_on_disconnect(tmp_path: Path) -> None:
     info = {"name": "fake-agent", "version": "9"}
     with background_agent(FakeBehaviour(close_after_replies=1, agent_info=info)) as url:

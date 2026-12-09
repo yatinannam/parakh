@@ -892,3 +892,15 @@ def test_summary_task_error_and_not_scored(capsys: pytest.CaptureFixture[str]) -
     report.task_success = TaskResult(status="error", reason="HMS state read failed: down")
     echo_summary(report, "ws://x", batched=False)
     assert "task: error (HMS state read failed: down)" in capsys.readouterr().out
+
+
+def test_scenario_files_expand_file_and_directory_in_argument_order(tmp_path: Path) -> None:
+    folder = tmp_path / "pack"
+    (folder / "sub").mkdir(parents=True)
+    (folder / "b.yaml").write_text("x", encoding="utf-8")
+    (folder / "sub" / "a.yaml").write_text("x", encoding="utf-8")
+    single = tmp_path / "single.yaml"
+    last = tmp_path / "last.yaml"
+    files = cli._scenario_files([single, folder, last])
+    assert files == [single, *sorted(folder.rglob("*.yaml")), last]
+    assert files[1:3] == [folder / "b.yaml", folder / "sub" / "a.yaml"]

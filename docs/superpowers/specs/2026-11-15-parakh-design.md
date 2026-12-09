@@ -306,7 +306,7 @@ Known rare merges, accepted because the alternative merges common words: `bara` 
 Typer. Core commands:
 - `parakh tts build <scenarios>`
 - `parakh degrade <clip> --preset <name> [--out] [--rate] [--seed] [--cache-dir]`
-- `parakh run <scenario|dir> --agent ws://... --preset <name> ...`
+- `parakh run <scenario|dir>... --agent ws://... --preset <name> ...`
 - `parakh compare <run_dir>... [--out <dir>]`
 - `parakh report <run_dir>`
 - `parakh judge <run_dir>... [--force]`

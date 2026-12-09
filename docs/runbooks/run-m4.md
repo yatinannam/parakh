@@ -24,6 +24,8 @@ The HMS has no authentication and binds to loopback by default. Keep it that way
 uv run parakh run scenarios/hinglish --agent ws://127.0.0.1:8765 --hms http://127.0.0.1:8770 --runs-dir runs/m4-pack
 ```
 
+`parakh run` takes one or more paths (files or directories, mixed), so a subset is `parakh run <file-1> <file-2> --agent ...`.
+
 For each run, Parakh:
 1. resets the HMS with the scenario's `hms_seed` and `clock` before the call;
 2. reads `GET /state` after the call;

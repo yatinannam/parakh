@@ -140,7 +140,10 @@ def _echo_comparison(batch_dirs: list[Path]) -> None:
 
 @app.command()
 def run(
-    scenario: Annotated[Path, typer.Argument(help="Scenario YAML file or directory.")],
+    scenarios: Annotated[
+        list[Path],
+        typer.Argument(help="One or more scenario YAML files or directories, in run order."),
+    ],
     agent: Annotated[str, typer.Option(help="Agent WebSocket URL, ws:// or wss://.")],
     preset: Annotated[
         list[str] | None,
@@ -177,7 +180,7 @@ def run(
         bool, typer.Option(help="Exit 1 when a run's task is not scored or fails (needs --hms).")
     ] = False,
 ) -> None:
-    """Run scenarios against an agent and write report.json and report.html per run.
+    """Run scenario files or directories against an agent; write a report per run.
 
     More than one run (several scenarios or presets) also writes compare.html. The judge
     is advisory: it never changes a run's status or the exit code. --real plays recordings
@@ -196,9 +199,9 @@ def run(
 
     try:
         presets = expand_presets(preset or ["clean"])
-        files = _scenario_files([scenario])
+        files = _scenario_files(scenarios)
         if not files:
-            raise ValueError(f"no scenario files found in {scenario}")
+            raise ValueError("no scenario files found in " + ", ".join(map(str, scenarios)))
         results, batch_dir = asyncio.run(
             run_batch(
                 files,
