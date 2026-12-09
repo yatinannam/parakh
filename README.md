@@ -418,7 +418,7 @@ limits: { max_turns: 12, response_timeout_s: 15, call_timeout_s: 180 }
 | M2 | Degradation presets (telephone band, 8 kHz, G.711 mu-law, noise, packet loss, clipping), barge-in with stop latency, comparison page, batch runs | Complete (2026-11-21) |
 | M3a | Hinglish pack of 14 scenarios, normaliser hardened on 269 golden pairs, quota guard and resume, advisory LLM judge | Complete (2026-11-23) |
 | M3b | Kannada-English and Tamil-English scenarios, a small real-recording set, the Indic Parler-TTS benchmark, the heavy-model lock | Complete (2026-12-09); Parler benchmarked and not adopted (D21) |
-| M4 | Mock hospital management system and end-state adapter for deterministic task success; threshold flags; end-to-end CI workflow | In progress: all done except the first manual e2e run, which waits for the GROQ_API_KEY repository secret |
+| M4 | Mock hospital management system and end-state adapter for deterministic task success; threshold flags; end-to-end CI workflow | Complete (2026-12-09). Hosted e2e runs skip because edge-tts refuses GitHub's runners, so the smoke plan runs on the laptop (D24) |
 | M5 | Public release: scenario pack, comparison run across presets and agent setups | Planned |
 
 ## Repository layout

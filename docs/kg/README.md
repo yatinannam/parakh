@@ -170,6 +170,7 @@ flowchart TB
   d21[/"D21 Parler adoption thresholds"/]
   d22[/"D22 Mock HMS ships in the package"/]
   d23[/"D23 e2e gates on the pipeline"/]
+  d24[/"D24 e2e on the laptop while edge-tts refuses runners"/]
   d3[/"D3 HMS = hospital mgmt system"/]
   d4[/"D4 Scripted caller"/]
   d5[/"D5 Test agent stack"/]
@@ -252,10 +253,12 @@ flowchart TB
   d22 -->|delivered_in| m4
   d23 -->|documented_in| doc_spec
   d23 -->|delivered_in| m4
+  d24 -->|documented_in| doc_spec
   d9 -->|mitigates| r_license
   degrader -->|mitigates| r_license
   e2e_workflow -->|constrained_by| c_secrets
   e2e_workflow -->|decided_by| d23
+  e2e_workflow -->|decided_by| d24
   e2e_workflow -->|mitigates| r_ci_e2e
   e2e_workflow -->|mitigates| r_quota
   e2e_workflow -->|mitigates| r_supply_chain
@@ -268,6 +271,7 @@ flowchart TB
   judge -->|decided_by| d6
   judge -->|mitigates| r_injection
   m3 -->|decided_by| d15
+  m4 -->|decided_by| d24
   mock_hms -->|decided_by| d22
   mock_hms -->|decided_by| d3
   mock_hms -->|mitigates| r_task_state

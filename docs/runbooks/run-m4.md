@@ -74,6 +74,11 @@ The job does not require a passing task or any latency value (D23, EC-74). The s
 
 Artifacts (`e2e-reports`) hold the reports' HTML and JSON and the HMS and agent logs, and no audio (D9).
 
+**Hosted runs skip (2026-12-09).** edge-tts returns `NoAudioReceived` to GitHub's runners, so every hosted run so far has ended `skipped_infra`. Until that changes, run the same plan on the laptop (D24):
+1. Start the HMS and the agent (section 1).
+2. `uv run parakh run scenarios/hinglish/clinic-book-hinglish-01.yaml scenarios/hinglish/clinic-bargein-hinglish-01.yaml --agent ws://127.0.0.1:8765 --preset clean --preset phone --hms http://127.0.0.1:8770 --no-judge --runs-dir runs/e2e-local`
+3. `uv run python -m tools.e2e_check runs/e2e-local --expect-runs 4`
+
 ## 5. What the first HMS pack run showed
 
 On 2026-12-09, Parakh `0c45666` ran batch `c206d524`: the 14 Hinglish scenarios under `clean`, with the `hi` agent (`openai/gpt-oss-20b`), the HMS, and the judge on. Chrome stayed open, with 3.86 GB free.
@@ -119,4 +124,5 @@ Findings:
 
 **2026-12-09, Parakh `0c45666`**, agent `openai/gpt-oss-20b` with `--hms`, judge `openai/gpt-oss-120b`, `clean`:
 - `c206d524`: the 14 Hinglish scenarios. 13 completed and 1 ended `turn_timeout` (`slots-query`, Groq tool-call validation). Task success 1 of 14 (`devanagari`). About 96,900 agent tokens.
-- e2e workflow: not run yet. The `GROQ_API_KEY` repository secret is not set.
+- e2e workflow, run `48357043911` (manual, run twice): the budget check passed (`remaining 914, needed 156`), then `tts build failed: NoAudioReceived: No audio was received.` Both ended `skipped_infra`. edge-tts refuses GitHub's runners (EC-73, D24).
+- Local smoke plan, batch `a267cb26` (the workflow's plan and checker, run on the laptop): `clinic-book` `clean` completed, task fail; `clinic-book` `phone` completed, task fail; `clinic-bargein` `clean` completed, task pass; `clinic-bargein` `phone` ended `turn_timeout`, task fail. `tools/e2e_check.py runs/e2e-local --expect-runs 4` passed. The first attempt stopped at once, because `parakh run` took a single path; fixed in `7883781`.

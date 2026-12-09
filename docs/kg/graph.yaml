@@ -92,6 +92,7 @@ nodes:
   - {id: d21, type: decision, label: "D21 Parler adoption thresholds", summary: "Mean RTF 10 or less, peak RSS 6 GB or less, loose WER 25 % or less per language (hi, kn, ta) by Groq Whisper; else not adopted. Result 2026-12-09: not adopted (Kannada 39 %).", by: claude}
   - {id: d22, type: decision, label: "D22 Mock HMS ships in the package", summary: "parakh.hms in src/parakh/hms, not services/mock_hms, so parakh hms serve imports from an installed parakh; FastAPI and uvicorn are core dependencies; seed sent by content in POST /reset; in-memory SQLite; the agent clock stays in its config with a mismatch warning; a per-call clock is on the backlog.", by: claude}
   - {id: d23, type: decision, label: "D23 e2e gates on the pipeline", summary: "Every expected report exists, none in an infrastructure status, task success scored pass or fail, agent reports backend hms; no passing task or latency value required. skipped_infra on a live edge-tts probe failure; budget skip from x-ratelimit-remaining-requests.", by: claude}
+  - {id: d24, type: decision, label: "D24 e2e on the laptop while edge-tts refuses runners", summary: "Hosted e2e runs end skipped_infra (edge-tts NoAudioReceived on GitHub runners, EC-73). M4 e2e criterion met by the same smoke plan on the laptop with tools/e2e_check; workflow kept, nightly included; no self-hosted runner on a public repo.", by: claude}
 
   # --- risks (edge-case groups, see spec section 11) ---
   - {id: r_timing, type: risk, label: "Timing accuracy", summary: "EC-02, EC-28, EC-36, EC-37, EC-39, EC-81."}
@@ -139,7 +140,7 @@ nodes:
   - {id: m1, type: milestone, label: "M1 MVP clean, latency + WER", summary: "Complete 2026-11-17: run 6b5d9138 against the clinic agent completed with exit 0; 4 turns, latency p50 4808 ms, p95 6769 ms, strict WER 100.0 %, loose WER 16.7 %. pipecat-ai 1.16.0; own call driver (D14)."}
   - {id: m2, type: milestone, label: "M2 Degradation + interruptions", summary: "Complete 2026-11-21: five presets, barge-in with stop latency, comparison page, batch runs, degrade and compare commands. Batch cb4a98c6: phone loose WER 20.0 % (p50 2811 ms), phone_lossy 30.0 % (3200 ms), bad_line 100.0 % (2878 ms); phone_noisy never greeted (agent VAD takes babble for speech). Batch 7eb38dc8: clean 16.7 % (4196 ms). Batch e4935d41: barge-in stop latency 362 ms (clean) and 419 ms (phone). 7 runs, 54 STT and 63 LLM requests."}
   - {id: m3, type: milestone, label: "M3 Indic layer + judge", summary: "M3a complete 2026-11-23: 14-scenario Hinglish pack, normaliser on 269 golden pairs, quota guard and resume, advisory judge. All 14 completed under clean: mean loose WER 6.3 %, judge task progress 1 or 2 on 12 of 14 calls. 811 tokens per agent LLM request. Judge calibrated within 1 point on 10 of 10 calls; no 429 or 402. M3b partly met 2026-11-26: Kannada-English and Tamil-English packs all completed under clean (mean loose WER rescored 51.7 % and 43.8 %; 2 and 7 of 24 turns excluded for Urdu script), EC-92 found and fixed, 8 of 8 real-recording runs completed through local STT (61.3 % real against 33.8 % synthetic loose WER), heavy-model lock built. M3b met 2026-12-09: Parler benchmarked (RTF 5.05, peak RSS 4228 MB pass; loose WER kn 39 % fails), so Parler is not adopted and the engine is not built."}
-  - {id: m4, type: milestone, label: "M4 HMS adapter + CI e2e", summary: "Partly met 2026-12-09: the mock HMS, EndStateAdapter, task success, thresholds and e2e.yml are built and reviewed, CI green. The first manual e2e run waits for the GROQ_API_KEY repository secret. Local pack run c206d524: 13 of 14 completed, 1 turn_timeout (slots-query, Groq tool-call validation); task success 1 of 14 (devanagari); about 96,900 agent tokens, no 429 or 402."}
+  - {id: m4, type: milestone, label: "M4 HMS adapter + CI e2e", summary: "Met 2026-12-09 with an exception (D24): the mock HMS, EndStateAdapter, task success, thresholds and e2e.yml are built and reviewed, CI green. Hosted e2e runs end skipped_infra because edge-tts refuses GitHub's runners (EC-73); the same smoke plan passed e2e_check on the laptop (batch a267cb26). Local pack run c206d524: 13 of 14 completed, 1 turn_timeout (slots-query, Groq tool-call validation); task success 1 of 14 (devanagari); about 96,900 agent tokens, no 429 or 402."}
   - {id: m5, type: milestone, label: "M5 Public release"}
   - {id: backlog, type: milestone, label: "Backlog (after M5)", summary: "100ms adapter, reusable Action + PyPI, telephony WS formats, LLM caller, echo preset. From M3b: Perso-Arabic turns in kn-en and ta-en, a Kannada and Tamil judge rubric, late local-STT transcripts across calls."}
   - {id: x_100ms, type: external, label: "100ms", summary: "WebRTC rooms, SDK classes HMS*. Candidate transport adapter; free tier unchecked."}
@@ -413,6 +414,9 @@ edges:
   - {from: m4, to: doc_plan_m4, rel: documented_in}
   - {from: m4, to: doc_runbook_m4, rel: documented_in}
   - {from: m4, to: doc_review_m4, rel: documented_in}
+  - {from: e2e_workflow, to: d24, rel: decided_by}
+  - {from: m4, to: d24, rel: decided_by}
+  - {from: d24, to: doc_spec, rel: documented_in}
   - {from: mock_hms, to: doc_runbook_m4, rel: documented_in}
   - {from: end_state_adapter, to: doc_runbook_m4, rel: documented_in}
   - {from: thresholds, to: doc_runbook_m4, rel: documented_in}
