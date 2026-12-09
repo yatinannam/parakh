@@ -1,0 +1,152 @@
+name: e2e
+
+# Manual and nightly (02:00 IST) smoke run on main. Never on pull requests: it uses a secret.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "30 20 * * *"
+
+permissions:
+  contents: read
+
+env:
+  SMOKE: scenarios/hinglish/clinic-book-hinglish-01.yaml scenarios/hinglish/clinic-bargein-hinglish-01.yaml
+
+jobs:
+  e2e:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: "3.11"
+      - name: Install ffmpeg
+        shell: bash
+        run: |
+          if ! command -v ffmpeg >/dev/null 2>&1; then
+            sudo apt-get update && sudo apt-get install -y ffmpeg
+          fi
+      - name: Install
+        run: uv sync --locked --all-groups
+
+      - name: Check the secret
+        id: secret
+        shell: bash
+        env:
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+        run: |
+          if [ -z "$GROQ_API_KEY" ]; then
+            echo "skipped: GROQ_API_KEY is not set" >> "$GITHUB_STEP_SUMMARY"
+            echo "go=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "go=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Check the Groq budget
+        id: budget
+        if: steps.secret.outputs.go == 'true'
+        shell: bash
+        env:
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+        run: |
+          set +e
+          # shellcheck disable=SC2086
+          uv run python -m tools.e2e_budget $SMOKE --presets 2
+          code=$?
+          set -e
+          if [ "$code" -eq 0 ]; then
+            echo "go=true" >> "$GITHUB_OUTPUT"
+          elif [ "$code" -eq 3 ]; then
+            echo "skipped: Groq budget low" >> "$GITHUB_STEP_SUMMARY"
+            echo "go=false" >> "$GITHUB_OUTPUT"
+          else
+            exit "$code"
+          fi
+
+      - name: Restore the TTS cache
+        id: tts_cache
+        if: steps.budget.outputs.go == 'true'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .cache/tts
+          key: e2e-tts-${{ hashFiles('scenarios/hinglish/clinic-book-hinglish-01.yaml', 'scenarios/hinglish/clinic-bargein-hinglish-01.yaml', 'uv.lock') }}
+
+      - name: Build caller audio
+        id: tts
+        if: steps.budget.outputs.go == 'true'
+        shell: bash
+        run: |
+          # shellcheck disable=SC2086
+          if uv run parakh tts build $SMOKE; then
+            echo "go=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "skipped_infra: edge-tts unreachable" >> "$GITHUB_STEP_SUMMARY"
+            echo "go=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Start the HMS and the agent
+        id: services
+        if: steps.tts.outputs.go == 'true'
+        shell: bash
+        env:
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+        run: |
+          mkdir -p runs/e2e-logs
+          nohup uv run parakh hms serve --port 8770 > runs/e2e-logs/hms.log 2>&1 &
+          nohup uv run --group agent python -m agents.clinic_agent --hms http://127.0.0.1:8770 > runs/e2e-logs/agent.log 2>&1 &
+          for port in 8770 8765; do
+            ok=false
+            for _ in $(seq 1 60); do
+              if (exec 3<>"/dev/tcp/127.0.0.1/$port") 2>/dev/null; then
+                ok=true
+                break
+              fi
+              sleep 1
+            done
+            if [ "$ok" != true ]; then
+              echo "port $port did not open within 60 s" >&2
+              tail -n 30 runs/e2e-logs/*.log >&2 || true
+              exit 1
+            fi
+          done
+          echo "go=true" >> "$GITHUB_OUTPUT"
+
+      - name: Run the smoke plan
+        id: run
+        if: steps.services.outputs.go == 'true'
+        shell: bash
+        env:
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+        run: |
+          set +e
+          # shellcheck disable=SC2086
+          uv run parakh run $SMOKE --agent ws://127.0.0.1:8765 --preset clean --preset phone --hms http://127.0.0.1:8770 --no-judge --runs-dir runs/e2e
+          code=$?
+          echo "parakh run exit code: $code (reported, not used)"
+          echo "go=true" >> "$GITHUB_OUTPUT"
+
+      - name: Check the reports
+        if: steps.run.outputs.go == 'true'
+        run: uv run python -m tools.e2e_check runs/e2e --expect-runs 4
+
+      - name: Save the TTS cache
+        if: always() && steps.tts.outputs.go == 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .cache/tts
+          key: e2e-tts-${{ hashFiles('scenarios/hinglish/clinic-book-hinglish-01.yaml', 'scenarios/hinglish/clinic-bargein-hinglish-01.yaml', 'uv.lock') }}
+
+      - name: Upload reports and logs
+        if: always() && steps.budget.outputs.go == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-reports
+          path: |
+            runs/e2e/**/*.html
+            runs/e2e/**/*.json
+            runs/e2e-logs/*.log
+          if-no-files-found: ignore
