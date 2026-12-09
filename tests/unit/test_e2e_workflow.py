@@ -8,7 +8,7 @@ SECRET_STEPS = {
     "Check the secret",
     "Check the Groq budget",
     "Start the HMS and the agent",
-    "Run the smoke plan",
+    "Check logs hold no key",
 }
 
 
@@ -75,3 +75,24 @@ def test_steps_after_secret_check_are_gated():
         uses = str(step.get("uses", ""))
         if "upload-artifact" in uses or "cache/save" in uses:
             assert "always()" in step["if"]
+
+
+def test_log_check_precedes_upload_and_is_gated():
+    steps = _job()["steps"]
+    names = [s.get("name") for s in steps]
+    check = steps[names.index("Check logs hold no key")]
+    upload = next(s for s in steps if "upload-artifact" in str(s.get("uses", "")))
+    assert names.index("Check logs hold no key") < steps.index(upload)
+    assert check["if"] == upload["if"]
+    assert "grep -rqF" in check["run"]
+
+
+def test_smoke_run_step_has_no_secret():
+    step = next(s for s in _job()["steps"] if s.get("name") == "Run the smoke plan")
+    assert "GROQ_API_KEY" not in str(step.get("env", {}))
+    assert "--no-judge" in step["run"]
+
+
+def test_hms_started_without_the_key():
+    step = next(s for s in _job()["steps"] if s.get("name") == "Start the HMS and the agent")
+    assert "env -u GROQ_API_KEY" in step["run"]

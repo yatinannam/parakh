@@ -109,7 +109,8 @@ jobs:
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
         run: |
           mkdir -p runs/e2e-logs
-          nohup uv run parakh hms serve --port 8770 > runs/e2e-logs/hms.log 2>&1 &
+          # The HMS never needs the key; the agent does.
+          nohup env -u GROQ_API_KEY uv run parakh hms serve --port 8770 > runs/e2e-logs/hms.log 2>&1 &
           nohup uv run --group agent python -m agents.clinic_agent --hms http://127.0.0.1:8770 > runs/e2e-logs/agent.log 2>&1 &
           for port in 8770 8765; do
             ok=false
@@ -132,8 +133,6 @@ jobs:
         id: run
         if: steps.services.outputs.go == 'true'
         shell: bash
-        env:
-          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
         run: |
           set +e
           # shellcheck disable=SC2086
@@ -152,6 +151,19 @@ jobs:
         with:
           path: .cache/tts
           key: e2e-tts-${{ hashFiles('scenarios/hinglish/clinic-book-hinglish-01.yaml', 'scenarios/hinglish/clinic-bargein-hinglish-01.yaml', 'uv.lock') }}
+
+      - name: Check logs hold no key
+        if: always() && steps.budget.outputs.go == 'true'
+        shell: bash
+        env:
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+        run: |
+          # Artifact files are not masked like step logs, so look for the key before upload.
+          if [ -n "$GROQ_API_KEY" ] && grep -rqF -- "$GROQ_API_KEY" runs/e2e runs/e2e-logs 2>/dev/null; then
+            rm -rf runs/e2e runs/e2e-logs
+            echo "failed: a log held the API key; artifacts withheld" >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
 
       - name: Upload reports and logs
         if: always() && steps.budget.outputs.go == 'true'

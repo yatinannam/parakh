@@ -2,6 +2,7 @@
 
 Usage: python -m tools.e2e_check RUNS_DIR --expect-runs N
 Gates on the pipeline, not on the agent: a failed task is fine, an unscored one is not.
+A batch needs at least one completed run, and a rate_limited run is a failure.
 Exit 0 ok, 1 on any problem.
 """
 
@@ -29,6 +30,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     paths = sorted(args.runs_dir.rglob("report.json"))
     problems: list[str] = []
+    statuses: list[str] = []
     if len(paths) != args.expect_runs:
         problems.append(f"expected {args.expect_runs} reports, found {len(paths)}")
     for path in paths:
@@ -40,13 +42,18 @@ def main(argv: list[str] | None = None) -> int:
         task = report.task_success.status if report.task_success else "missing"
         print(f"{report.scenario_id} {report.preset} {report.status} task {task}")
         name = f"{report.scenario_id}/{report.preset}"
-        if report.status in INFRA_STATUSES:
+        statuses.append(report.status)
+        if report.status == "rate_limited":
+            problems.append(f"{name}: rate limited: Groq budget exhausted")
+        elif report.status in INFRA_STATUSES:
             problems.append(f"{name}: infrastructure status {report.status}")
         if task not in ("pass", "fail"):
             problems.append(f"{name}: task success not scored ({task})")
         backend = report.agent_info.get("backend")
         if backend != "hms":
             problems.append(f"{name}: agent backend is {backend!r}, not 'hms'")
+    if paths and "completed" not in statuses:
+        problems.append("no run completed: no call reached the end of its script")
     for problem in problems:
         print(f"FAIL: {problem}")
     return 1 if problems else 0

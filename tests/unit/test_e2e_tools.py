@@ -4,7 +4,7 @@ from pathlib import Path
 import httpx
 import pytest
 
-from parakh.report.model import TaskResult, write_report_json
+from parakh.report.model import TaskResult, load_report, write_report_json
 from tests.unit.test_report import make_report
 from tools.e2e_budget import main as budget_main
 from tools.e2e_check import main as check_main
@@ -148,3 +148,24 @@ def test_tts_probe_exit_codes(capsys):
     assert "no audio" in capsys.readouterr().err
     assert probe_main([], engine=_Engine(OSError("blocked"))) == 2
     assert "OSError" in capsys.readouterr().err
+
+
+def test_check_fails_when_no_run_completed(tmp_path, capsys):
+    _four(tmp_path)
+    for path in tmp_path.rglob("report.json"):
+        report = load_report(path)
+        write_report_json(report.model_copy(update={"status": "turn_timeout"}), path)
+    assert check_main([str(tmp_path), "--expect-runs", "4"]) == 1
+    assert "no run completed" in capsys.readouterr().out
+
+
+def test_check_fails_on_rate_limited_run(tmp_path, capsys):
+    _four(tmp_path, status="rate_limited")
+    assert check_main([str(tmp_path), "--expect-runs", "4"]) == 1
+    assert "rate limited: Groq budget exhausted" in capsys.readouterr().out
+
+
+def test_check_passes_with_one_completed_among_timeouts(tmp_path):
+    for i, preset in enumerate(["clean", "phone", "clean", "phone"]):
+        _write(tmp_path, f"r{i}", preset=preset, status="completed" if i == 0 else "turn_timeout")
+    assert check_main([str(tmp_path), "--expect-runs", "4"]) == 0
