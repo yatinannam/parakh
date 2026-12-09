@@ -11,7 +11,7 @@ import numpy as np
 import typer
 from edge_tts.exceptions import EdgeTTSException
 
-from parakh import __version__, cli_report, env
+from parakh import __version__, cli_hms, cli_report, env
 from parakh.audio import (
     SAMPLE_RATE,
     SUPPORTED_RATES,
@@ -337,3 +337,4 @@ def budget(
 
 
 cli_report.register(app)
+cli_hms.register(app)

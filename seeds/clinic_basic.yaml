@@ -1,0 +1,14 @@
+schema_version: 1
+slot_minutes: 30
+doctors:
+  - id: dr-rao
+    name: Doctor Rao
+    specialty: general physician
+    start: "09:00"
+    end: "12:00"
+  - id: dr-iyer
+    name: Doctor Iyer
+    specialty: paediatrician
+    start: "14:00"
+    end: "17:00"
+appointments: []
