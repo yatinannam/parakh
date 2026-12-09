@@ -12,6 +12,7 @@ from parakh.caller.driver import CallResult
 from parakh.caller.line import CallerLine
 from parakh.caller.pacer import JitterStats
 from parakh.caller.recorder import read_events
+from parakh.report.agent_checks import agent_warnings
 from parakh.report.metrics import agent_token_usage, ttfb_ms
 from parakh.report.model import (
     NO_DATA,
@@ -219,18 +220,10 @@ def build_report(
             agent_llm_tokens=llm_tokens,
             agent_llm_requests=llm_requests,
         ),
-        warnings=[*result.warnings, *_language_warnings(scenario, result.agent_info)],
+        warnings=[*result.warnings, *agent_warnings(scenario, result.agent_info)],
         scenario_goal=scenario.goal,
         real_audio=real,
     )
-
-
-def _language_warnings(scenario: Scenario, agent_info: dict[str, Any]) -> list[str]:
-    """Warn when the agent's language profile is not the scenario's language."""
-    agent = agent_info.get("language")
-    if agent is None or agent == scenario.language.split("-")[0]:
-        return []
-    return [f"agent language {agent} does not match scenario language {scenario.language}"]
 
 
 INTERRUPT_WARNING = "interrupted by the user"

@@ -2,6 +2,7 @@ import json
 import math
 import subprocess
 from collections.abc import Callable
+from datetime import datetime
 from pathlib import Path
 from typing import Any, cast
 
@@ -10,11 +11,14 @@ import pytest
 
 from parakh import batch as batch_module
 from parakh import run as run_module
+from parakh.adapters.base import AdapterError, EndStateAdapter
 from parakh.caller.driver import CallResult, CallStatus
 from parakh.caller.pacer import JitterStats
+from parakh.hms.seed import load_seed
 from parakh.judge.providers import load_config
 from parakh.judge.runner import JudgeRunner
 from parakh.report import build as build_module
+from parakh.report.agent_checks import agent_warnings
 from parakh.report.build import _git_sha, build_report
 from parakh.report.metrics import ttfb_ms as _ttfb_ms
 from parakh.report.model import (
@@ -23,6 +27,7 @@ from parakh.report.model import (
     LatencyStatsModel,
     Metrics,
     Report,
+    TaskResult,
     write_report_json,
 )
 from parakh.run import exit_code, run_batch, run_scenario
@@ -1118,3 +1123,346 @@ def test_report_without_real_audio_field_still_loads():
     data = _report("completed").model_dump()
     del data["real_audio"]
     assert Report.model_validate(data).real_audio is False
+
+
+# --- HMS reset and task success (M4) ----------------------------------------------------
+
+_HMS_SCENARIO_YAML = """\
+schema_version: 1
+id: run-hms-01
+title: HMS booking
+language: en
+domain: clinic
+clock: "2026-11-19T10:00:00+05:30"
+caller:
+  voice: v
+hms_seed: seed.yaml
+turns:
+  - say: "one two"
+expect:
+  hms:
+    exact_count: true
+    appointments:
+      - {doctor_id: dr-rao, date: "2026-11-20", time: "10.30", patient_phone: "098450 12345"}
+"""
+
+_SEED_YAML = """\
+schema_version: 1
+doctors:
+  - {id: dr-rao, name: Doctor Rao, specialty: general physician, start: "09:00", end: "12:00"}
+"""
+
+_BOOKED = {
+    "id": "ap-001",
+    "doctor_id": "dr-rao",
+    "date": "2026-11-20",
+    "time": "10:30",
+    "patient_phone": "9845012345",
+}
+_BACKEND_WARNING = "agent does not report an HMS backend; its bookings may not reach the HMS"
+_NO_HMS_WARNING = "task success not scored: no HMS (--hms)"
+
+
+class _FakeAdapter:
+    """Records every call; reset and fetch_state fail when told to."""
+
+    def __init__(
+        self,
+        state: dict[str, Any] | None = None,
+        reset_error: str | None = None,
+        state_error: str | None = None,
+    ) -> None:
+        self.state = state if state is not None else {"clock": "x", "appointments": []}
+        self.reset_error = reset_error
+        self.state_error = state_error
+        self.calls: list[str] = []
+        self.resets: list[tuple[dict[str, Any], datetime]] = []
+
+    async def check(self) -> None:
+        self.calls.append("check")
+
+    async def reset(self, seed: dict[str, Any], clock: datetime) -> None:
+        self.calls.append("reset")
+        self.resets.append((seed, clock))
+        if self.reset_error is not None:
+            raise AdapterError(self.reset_error)
+
+    async def fetch_state(self) -> dict[str, Any]:
+        self.calls.append("state")
+        if self.state_error is not None:
+            raise AdapterError(self.state_error)
+        return self.state
+
+
+def _hms_setup(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, text: str = _HMS_SCENARIO_YAML
+) -> tuple[Path, Path, Path]:
+    base = tmp_path / "hms dir"
+    base.mkdir()
+    (base / "seed.yaml").write_text(_SEED_YAML, encoding="utf-8")
+    scenario = base / "s.yaml"
+    scenario.write_text(text, encoding="utf-8")
+    monkeypatch.chdir(base)  # hms_seed is relative to the working directory
+    return scenario, base / "runs", base / "cache"
+
+
+def _hms_call(
+    monkeypatch: pytest.MonkeyPatch,
+    adapter: _FakeAdapter | None = None,
+    agent_info: dict[str, Any] | None = None,
+    status: str = "completed",
+) -> list[list[str]]:
+    """Patch run_call; each call records what the adapter had seen when it started."""
+    calls: list[list[str]] = []
+
+    async def fake_run_call(_url: str, _scn: Scenario, _line: Any, run_dir: Path, **_k: Any):
+        calls.append(list(adapter.calls) if adapter is not None else [])
+        _write_events(run_dir, [{"kind": "call_start", "t_ms": 0.0}])
+        jitter = JitterStats(n=0, p50_ms=0.0, p99_ms=0.0, max_ms=0.0)
+        info = agent_info if agent_info is not None else {"backend": "hms"}
+        return CallResult(cast(CallStatus, status), run_dir, 1, jitter, False, 0.0, info, [])
+
+    monkeypatch.setattr(run_module, "run_call", fake_run_call)
+    return calls
+
+
+async def _hms_run(
+    scenario: Path, runs: Path, cache: Path, adapter: _FakeAdapter | None
+) -> tuple[Report, Path]:
+    return await run_scenario(
+        scenario,
+        "ws://127.0.0.1:1",
+        runs_dir=runs,
+        engine=FakeEngine(),
+        cache_dir=cache,
+        adapter=cast("EndStateAdapter | None", adapter),
+    )
+
+
+async def test_task_success_scored_with_adapter(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    scenario, runs, cache = _hms_setup(tmp_path, monkeypatch)
+    adapter = _FakeAdapter(state={"clock": "x", "appointments": [_BOOKED]})
+    calls = _hms_call(monkeypatch, adapter)
+    report, run_dir = await _hms_run(scenario, runs, cache, adapter)
+    assert calls == [["reset"]]  # reset before the call, state read after it
+    assert adapter.calls == ["reset", "state"]
+    ((seed, clock),) = adapter.resets
+    assert seed == load_seed(scenario.parent / "seed.yaml").model_dump(mode="json")
+    assert clock == datetime.fromisoformat("2026-11-19T10:00:00+05:30")
+    assert report.task_success == TaskResult(status="pass")
+    assert report.warnings == []
+    assert exit_code(report) == 0
+    data = json.loads((run_dir / "report.json").read_text(encoding="utf-8"))
+    assert data["task_success"] == {"status": "pass", "diff": [], "reason": None}
+
+    adapter.state = {"clock": "x", "appointments": []}
+    report, _ = await _hms_run(scenario, runs, cache, adapter)
+    assert report.task_success is not None and report.task_success.status == "fail"
+    assert report.task_success.diff == ["missing: dr-rao 2026-11-20 10:30 9845012345"]
+    assert exit_code(report) == 0  # a failed task alone does not change the exit code
+
+
+async def test_no_adapter_warns_and_leaves_null(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    scenario, runs, cache = _hms_setup(tmp_path, monkeypatch)
+    _hms_call(monkeypatch, agent_info={})
+    report, run_dir = await _hms_run(scenario, runs, cache, None)
+    assert report.task_success is None
+    assert report.warnings == [_NO_HMS_WARNING]  # no backend warning without --hms
+    assert exit_code(report) == 0
+    data = json.loads((run_dir / "report.json").read_text(encoding="utf-8"))
+    assert data["task_success"] is None
+
+
+async def test_seed_without_expect_resets_and_stays_unscored(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    text = _HMS_SCENARIO_YAML.split("expect:")[0]
+    scenario, runs, cache = _hms_setup(tmp_path, monkeypatch, text)
+    adapter = _FakeAdapter()
+    _hms_call(monkeypatch, adapter)
+    report, _ = await _hms_run(scenario, runs, cache, adapter)
+    assert adapter.calls == ["reset"]
+    assert report.task_success is None
+    assert report.warnings == []
+
+
+async def test_reset_failure_ends_run_hms_error(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    scenario, runs, cache = _hms_setup(tmp_path, monkeypatch)
+    adapter = _FakeAdapter(reset_error="POST http://h/reset: HTTP 500")
+    calls = _hms_call(monkeypatch, adapter)
+    report, run_dir = await _hms_run(scenario, runs, cache, adapter)
+    assert calls == []  # no call was made
+    assert adapter.calls == ["reset"]  # and no state was read
+    assert report.status == "hms_error"
+    assert report.warnings == ["HMS reset failed: POST http://h/reset: HTTP 500"]
+    assert report.task_success is None
+    assert exit_code(report) == 2
+    data = json.loads((run_dir / "report.json").read_text(encoding="utf-8"))
+    assert data["status"] == "hms_error"
+    assert (run_dir / "report.html").is_file()
+
+
+async def test_state_read_failure_is_task_error(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    scenario, runs, cache = _hms_setup(tmp_path, monkeypatch)
+    adapter = _FakeAdapter(state_error="GET http://h/state: ReadTimeout")
+    _hms_call(monkeypatch, adapter)
+    report, _ = await _hms_run(scenario, runs, cache, adapter)
+    assert report.status == "completed"
+    assert report.task_success is not None and report.task_success.status == "error"
+    assert report.task_success.reason is not None
+    assert "GET http://h/state: ReadTimeout" in report.task_success.reason
+    assert exit_code(report) == 2
+
+
+async def test_timed_out_call_is_still_scored(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    scenario, runs, cache = _hms_setup(tmp_path, monkeypatch)
+    adapter = _FakeAdapter(state={"clock": "x", "appointments": [_BOOKED]})
+    _hms_call(monkeypatch, adapter, status="turn_timeout")
+    report, _ = await _hms_run(scenario, runs, cache, adapter)
+    assert report.status == "turn_timeout"
+    assert report.task_success == TaskResult(status="pass")
+
+
+async def test_interrupted_run_is_not_scored(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    scenario, runs, cache = _hms_setup(tmp_path, monkeypatch)
+    adapter = _FakeAdapter()
+
+    async def fake_run_call(*_a: Any, **_k: Any):
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(run_module, "run_call", fake_run_call)
+    with pytest.raises(KeyboardInterrupt):
+        await _hms_run(scenario, runs, cache, adapter)
+    assert adapter.calls == ["reset"]
+    (run_dir,) = list(runs.iterdir())
+    data = json.loads((run_dir / "report.json").read_text(encoding="utf-8"))
+    assert data["status"] == "interrupted"
+    assert data["task_success"] is None
+
+
+def _clock_scenario() -> Scenario:
+    return Scenario.model_validate(
+        {
+            "schema_version": 1,
+            "id": "s",
+            "title": "s",
+            "language": "hi-en",
+            "domain": "d",
+            "clock": "2026-11-19T10:00:00+05:30",
+            "caller": {"voice": "v"},
+            "turns": [{"say": "one"}],
+        }
+    )
+
+
+async def test_clock_mismatch_warns(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    scenario = _clock_scenario()
+    wrong = "agent clock 2026-11-19T09:00:00+05:30 does not match scenario clock"
+    assert agent_warnings(scenario, {"clock": "2026-11-19T09:00:00+05:30"}) == [
+        f"{wrong} 2026-11-19T10:00:00+05:30"
+    ]
+    # The same instant in another offset matches; no clock gives no warning.
+    assert agent_warnings(scenario, {"clock": "2026-11-19T04:30:00+00:00"}) == []
+    assert agent_warnings(scenario, {}) == []
+    # A clock without an offset, or not a time at all, cannot match.
+    assert len(agent_warnings(scenario, {"clock": "2026-11-19T10:00:00"})) == 1
+    assert len(agent_warnings(scenario, {"clock": "tomorrow"})) == 1
+    # The language warning lives here too, before the clock one.
+    assert agent_warnings(scenario, {"language": "ta", "clock": "2026-11-19T09:00:00+05:30"}) == [
+        "agent language ta does not match scenario language hi-en",
+        f"{wrong} 2026-11-19T10:00:00+05:30",
+    ]
+
+    scenario_path, runs, cache = _hms_setup(tmp_path, monkeypatch)
+    adapter = _FakeAdapter(state={"clock": "x", "appointments": [_BOOKED]})
+    _hms_call(
+        monkeypatch, adapter, agent_info={"backend": "hms", "clock": "2026-11-20T10:00+05:30"}
+    )
+    report, _ = await _hms_run(scenario_path, runs, cache, adapter)
+    assert report.warnings == [
+        "agent clock 2026-11-20T10:00+05:30 does not match scenario clock 2026-11-19T10:00:00+05:30"
+    ]
+
+
+async def test_backend_warning(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    scenario, runs, cache = _hms_setup(tmp_path, monkeypatch)
+    adapter = _FakeAdapter(state={"clock": "x", "appointments": [_BOOKED]})
+    _hms_call(monkeypatch, adapter, agent_info={"name": "bot"})
+    report, _ = await _hms_run(scenario, runs, cache, adapter)
+    assert report.warnings == [_BACKEND_WARNING]
+    _hms_call(monkeypatch, adapter, agent_info={"backend": "memory"})
+    report, _ = await _hms_run(scenario, runs, cache, adapter)
+    assert report.warnings == [_BACKEND_WARNING]
+    _hms_call(monkeypatch, adapter, agent_info={"backend": "hms"})
+    report, _ = await _hms_run(scenario, runs, cache, adapter)
+    assert report.warnings == []
+
+
+async def test_batch_goes_on_after_hms_error(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    scenario, runs, cache = _hms_setup(tmp_path, monkeypatch)
+    other = scenario.with_name("t.yaml")
+    other.write_text(_HMS_SCENARIO_YAML.replace("run-hms-01", "run-hms-02"), encoding="utf-8")
+
+    class _FailFirstReset(_FakeAdapter):
+        async def reset(self, seed: dict[str, Any], clock: datetime) -> None:
+            self.reset_error = "HTTP 503" if not self.resets else None
+            await super().reset(seed, clock)
+
+    adapter = _FailFirstReset(state={"clock": "x", "appointments": [_BOOKED]})
+    calls = _hms_call(monkeypatch, adapter)
+    results, _batch_dir = await run_batch(
+        [scenario, other],
+        "ws://127.0.0.1:1",
+        ["clean"],
+        runs_dir=runs,
+        engine=FakeEngine(),
+        cache_dir=cache,
+        gap_s=0.0,
+        adapter=cast("EndStateAdapter", adapter),
+    )
+    assert [r.status for r, _ in results] == ["hms_error", "completed"]
+    assert [exit_code(r) for r, _ in results] == [2, 0]
+    assert adapter.calls == ["check", "reset", "reset", "state"]
+    assert len(calls) == 1
+
+
+async def test_preflight_checks_hms_and_loads_seeds(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    scenario, runs, cache = _hms_setup(tmp_path, monkeypatch)
+    calls = _recording_run_call(monkeypatch)
+
+    class _Down(_FakeAdapter):
+        async def check(self) -> None:
+            raise AdapterError("GET http://127.0.0.1:9/state: ConnectError: refused")
+
+    with pytest.raises(ValueError, match=r"http://127\.0\.0\.1:9/state"):
+        await run_batch(
+            [scenario],
+            "ws://127.0.0.1:1",
+            ["clean"],
+            runs_dir=runs,
+            engine=FakeEngine(),
+            cache_dir=cache,
+            adapter=cast("EndStateAdapter", _Down()),
+        )
+    (scenario.parent / "seed.yaml").unlink()
+    with pytest.raises(ScenarioError, match="seed.yaml"):
+        await run_batch(
+            [scenario],
+            "ws://127.0.0.1:1",
+            ["clean"],
+            runs_dir=runs,
+            engine=FakeEngine(),
+            cache_dir=cache,
+            adapter=cast("EndStateAdapter", _FakeAdapter()),
+        )
+    assert calls == [] and not runs.exists()
+
+
+def test_hms_error_exits_2():
+    assert exit_code(_report("hms_error")) == 2
+    report = _report("completed").model_copy(
+        update={"task_success": TaskResult(status="error", reason="x")}
+    )
+    assert exit_code(report) == 2

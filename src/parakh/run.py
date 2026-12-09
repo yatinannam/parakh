@@ -6,6 +6,8 @@ import secrets
 from collections.abc import Callable
 from pathlib import Path
 
+from parakh.adapters.base import EndStateAdapter
+from parakh.adapters.session import backend_warnings, end_state, reset_for, seed_for
 from parakh.audio import SUPPORTED_RATES
 from parakh.batch import BATCH_GAP_S, preflight, run_batch
 from parakh.caller.driver import run_call
@@ -33,8 +35,13 @@ __all__ = ["BATCH_GAP_S", "exit_code", "preflight", "run_batch", "run_scenario"]
 
 
 def exit_code(report: Report) -> int:
-    """0 completed, 1 agent hung up before the first turn, 2 anything else."""
-    if report.timing_unreliable:
+    """0 completed, 1 agent hung up before the first turn, 2 anything else.
+
+    Infrastructure failures are 2 whatever the status: unreliable timing, and a task
+    success that could not be scored because the HMS state could not be read.
+    """
+    task_error = report.task_success is not None and report.task_success.status == "error"
+    if report.timing_unreliable or task_error:
         return 2
     if report.status == "completed":
         return 0
@@ -54,13 +61,14 @@ async def run_scenario(
     judge: JudgeRunner | None = None,
     real: bool = False,
     real_root: Path = REAL_ROOT,
+    adapter: EndStateAdapter | None = None,
 ) -> tuple[Report, Path]:
     """Run one scenario against an agent; always write report.json and report.html.
 
     Raises ValueError (unknown preset, bad agent URL, unsupported agent_rate, a
     DegradeError such as a silent scenario under a noise preset), ScenarioError and
     FfmpegMissing before anything is written to runs_dir.
-    on_start is called once with the run directory just before the call starts.
+    on_start is called once with the run directory after the HMS reset, before the call.
     On Ctrl+C a partial report is written (status "interrupted") and the interrupt
     is re-raised.
     judge, when given, rates every report (a fallback one is skipped by the judge itself)
@@ -70,6 +78,10 @@ async def run_scenario(
     The agent URL must then be loopback (ValueError), a missing, undecodable or silent
     recording raises RecordingError, and the call sends silence until the agent proves
     its STT is local. The report is marked real_audio, which makes the judge skip it.
+    adapter, with a scenario hms_seed (a missing or bad seed file raises ScenarioError
+    first), resets the HMS before the call; a failed reset ends the run as hms_error
+    with no call. After the call, a scenario with expect gets task_success from the
+    adapter's state (none when interrupted or hms_error).
     """
     get_preset(preset)  # ValueError for an unknown preset
     if agent_rate not in SUPPORTED_RATES:
@@ -79,6 +91,7 @@ async def run_scenario(
     if real:
         check_local_agent_url(agent_url)
     scenario = load_scenario(scenario_path)
+    seed = seed_for(scenario, adapter)
     require_ffmpeg()
     run_id = secrets.token_hex(4)
     run_dir = runs_dir / run_id
@@ -93,20 +106,27 @@ async def run_scenario(
     except (KeyboardInterrupt, asyncio.CancelledError):
         _write_interrupted(scenario, run_id, run_dir, agent_url, preset, None, real)
         raise
+    hms_failure: str | None = None
     try:
+        hms_failure = await reset_for(scenario, seed, adapter)
         if on_start is not None:
             on_start(run_dir)
-        result = await run_call(agent_url, scenario, line, run_dir, real=real)
-        report = build_report(
-            scenario,
-            result,
-            read_events(run_dir),
-            run_id=run_id,
-            agent_url=agent_url,
-            preset=preset,
-            line=line,
-            real=real,
-        )
+        if hms_failure is not None:
+            report = fallback_report(
+                scenario, run_id, agent_url, preset, "hms_error", [hms_failure], real
+            )
+        else:
+            result = await run_call(agent_url, scenario, line, run_dir, real=real)
+            report = build_report(
+                scenario,
+                result,
+                read_events(run_dir),
+                run_id=run_id,
+                agent_url=agent_url,
+                preset=preset,
+                line=line,
+                real=real,
+            )
     except (KeyboardInterrupt, asyncio.CancelledError):
         _write_interrupted(scenario, run_id, run_dir, agent_url, preset, line, real)
         raise
@@ -115,6 +135,12 @@ async def run_scenario(
         message = str(exc).replace(agent_url, redact_url(agent_url))
         warning = f"{type(exc).__name__}: {message}"
         report = fallback_report(scenario, run_id, agent_url, preset, status, [warning], real)
+    if hms_failure is None:  # the end state counts whatever the call's status
+        try:
+            report = await _with_end_state(report, scenario, adapter)
+        except (KeyboardInterrupt, asyncio.CancelledError):
+            _write_interrupted(scenario, run_id, run_dir, agent_url, preset, line, real)
+            raise
     if judge is not None:
         try:
             report = report.model_copy(update={"judge": await _judged(report, judge)})
@@ -123,6 +149,16 @@ async def run_scenario(
             raise
     _write(report, run_dir)
     return report, run_dir
+
+
+async def _with_end_state(
+    report: Report, scenario: Scenario, adapter: EndStateAdapter | None
+) -> Report:
+    task, warnings = await end_state(scenario, adapter)
+    warnings += backend_warnings(report.agent_info, adapter)
+    return report.model_copy(
+        update={"task_success": task, "warnings": [*report.warnings, *warnings]}
+    )
 
 
 async def _judged(report: Report, judge: JudgeRunner) -> JudgeReport:

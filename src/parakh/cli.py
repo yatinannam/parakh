@@ -12,6 +12,7 @@ import typer
 from edge_tts.exceptions import EdgeTTSException
 
 from parakh import __version__, cli_hms, cli_report, env
+from parakh.adapters.mock_hms import MockHmsAdapter
 from parakh.audio import (
     SAMPLE_RATE,
     SUPPORTED_RATES,
@@ -202,6 +203,9 @@ def run(
             help="Play your own recordings (data/real). Needs a local agent with local STT.",
         ),
     ] = False,
+    hms: Annotated[
+        str | None, typer.Option(help="Mock HMS URL: reset before each run, score task success.")
+    ] = None,
 ) -> None:
     """Run scenarios against an agent and write report.json and report.html per run.
 
@@ -237,6 +241,7 @@ def run(
                 on_skip=lambda sid, name: typer.echo(f"skipped (completed): {sid} / {name}"),
                 judge=make_judge() if judge and not real else None,
                 real=real,
+                adapter=MockHmsAdapter(hms) if hms else None,
             )
         )
     except KeyboardInterrupt:

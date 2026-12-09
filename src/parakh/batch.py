@@ -6,6 +6,8 @@ import secrets
 from collections.abc import Callable
 from pathlib import Path
 
+from parakh.adapters.base import AdapterError, EndStateAdapter
+from parakh.adapters.session import seed_for
 from parakh.audio import SUPPORTED_RATES
 from parakh.degrade import get_preset
 from parakh.degrade.track import noise_track
@@ -35,6 +37,7 @@ async def preflight(
     cache_dir: Path,
     real: bool = False,
     real_root: Path = REAL_ROOT,
+    adapter: EndStateAdapter | None = None,
 ) -> list[Scenario]:
     """Check everything a batch needs before its first call, so a late typo costs nothing.
 
@@ -43,6 +46,8 @@ async def preflight(
     the babble talkers. Raises before anything is written to runs_dir.
     With real, the agent URL must be loopback and every scenario's recordings must load
     (a RecordingError names the file); no caller turn is synthesised.
+    With an adapter, every scenario's hms_seed must load (a ScenarioError names the file)
+    and adapter.check() must pass (an AdapterError becomes a ValueError naming the URL).
     """
     specs = [get_preset(name) for name in presets]
     if agent_rate not in SUPPORTED_RATES:
@@ -59,6 +64,13 @@ async def preflight(
                 f"scenario id {scenario.id!r} is used by both {seen[scenario.id]} and {path}"
             )
         seen[scenario.id] = path
+    if adapter is not None:
+        for scenario in scenarios:
+            seed_for(scenario, adapter)
+        try:
+            await adapter.check()
+        except AdapterError as exc:
+            raise ValueError(f"HMS check failed: {exc}") from exc
     require_ffmpeg()
     cache = TTSCache(cache_dir)
     for scenario in scenarios:
@@ -91,6 +103,7 @@ async def run_batch(
     judge: JudgeRunner | None = None,
     real: bool = False,
     real_root: Path = REAL_ROOT,
+    adapter: EndStateAdapter | None = None,
 ) -> tuple[list[tuple[Report, Path]], Path | None]:
     """Run every scenario under every preset, back to back, in scenario then preset order.
 
@@ -113,6 +126,8 @@ async def run_batch(
     preset; on_done is not called). Only the runs made in this call are returned. Raises
     ValueError when resume holds no report.json. judge goes to every run_scenario call.
     real plays the recordings under real_root instead of synthesised caller turns.
+    adapter goes to preflight and to every run_scenario call, so every run, resumed or
+    not, starts from a freshly reset HMS; a run that ends hms_error does not stop the batch.
     """
     from parakh import run as run_module  # late: run re-exports this module's names
 
@@ -128,6 +143,7 @@ async def run_batch(
         cache_dir=cache_dir,
         real=real,
         real_root=real_root,
+        adapter=adapter,
     )
     pairs = [
         (path, scenario.id, preset)
@@ -148,6 +164,7 @@ async def run_batch(
             judge=judge,
             real=real,
             real_root=real_root,
+            adapter=adapter,
         )
         if on_done is not None:
             on_done(*single)
@@ -191,6 +208,7 @@ async def run_batch(
                     judge=judge,
                     real=real,
                     real_root=real_root,
+                    adapter=adapter,
                 )
             )
             if on_done is not None:

@@ -63,6 +63,9 @@ class FakeBehaviour:
 
     rtvi_error (N, text): instead of replying to utterance N, send an RTVI error message
     with that text and stay silent for it and every later utterance.
+
+    connections: how many connections are served, one after another, each as a fresh
+    session (a batch makes one per run); any later connection is closed at once.
     """
 
     greet_ms: int | None = 300
@@ -92,6 +95,7 @@ class FakeBehaviour:
     pause_every_ms: int | None = None
     pause_ms: int = 0
     rtvi_error: tuple[int, str] | None = None
+    connections: int = 1
 
 
 def _tone(rate: int, ms: int) -> PCM:
@@ -291,15 +295,15 @@ class _Session:
 
 @asynccontextmanager
 async def fake_agent(behaviour: FakeBehaviour) -> AsyncIterator[str]:
-    """Serve one connection with the given behaviour; yield its ws:// URL."""
-    served = False
+    """Serve behaviour.connections connections with the given behaviour; yield its ws:// URL."""
+    served = 0
 
     async def handler(ws: ServerConnection) -> None:
         nonlocal served
-        if served:
+        if served >= behaviour.connections:
             await ws.close()
             return
-        served = True
+        served += 1
         await _Session(ws, behaviour).run()
 
     async def delay_handshake(ws: ServerConnection, request: Request) -> None:
