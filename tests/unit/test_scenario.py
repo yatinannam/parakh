@@ -170,3 +170,40 @@ def test_goal_optional_and_loaded(tmp_path):
     p = _write(tmp_path / "two", bare + "goal: Book Dr. Rao kal at 10:30.\n", "b.yaml")
     assert load_scenario(p).goal == "Book Dr. Rao kal at 10:30."
     assert load_scenario(EXAMPLE).goal
+
+
+def _with_expect(tmp_path, extra="", seed=True):
+    text = _example_text()
+    if seed:
+        text += "hms_seed: scenarios/seeds/clinic.yaml\n"
+    text += (
+        "expect:\n  hms:\n    appointments:\n"
+        "      - doctor_id: dr-rao\n        date: '2026-11-20'\n        time: '10.30'\n"
+        '        patient_phone: "+91 98450 12345"\n' + extra
+    )
+    return _write(tmp_path, text)
+
+
+def test_expect_parses_and_normalises(tmp_path):
+    s = load_scenario(_with_expect(tmp_path))
+    assert s.expect is not None
+    appt = s.expect.hms.appointments[0]
+    assert appt.patient_phone == "9845012345"
+    assert appt.time == "10:30"
+
+
+def test_expect_needs_hms_seed(tmp_path):
+    with pytest.raises(ScenarioError, match="hms_seed"):
+        load_scenario(_with_expect(tmp_path, seed=False))
+
+
+def test_expect_rejects_unknown_keys(tmp_path):
+    with pytest.raises(ScenarioError, match="room"):
+        load_scenario(_with_expect(tmp_path, extra="        room: 4\n"))
+
+
+def test_expect_rejects_bad_field(tmp_path):
+    p = _with_expect(tmp_path)
+    p.write_text(p.read_text(encoding="utf-8").replace("'10.30'", "'25:00'"), encoding="utf-8")
+    with pytest.raises(ScenarioError, match="time"):
+        load_scenario(p)

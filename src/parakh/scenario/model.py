@@ -4,10 +4,12 @@ from __future__ import annotations
 
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Literal
+from typing import Literal
 
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
+
+from parakh.score.fields import normalize_date, normalize_phone, normalize_time
 
 
 class ScenarioError(ValueError):
@@ -46,6 +48,37 @@ class Limits(_Strict):
     call_timeout_s: float = Field(default=180.0, gt=0, allow_inf_nan=False)
 
 
+class ExpectedAppointment(_Strict):
+    doctor_id: str
+    date: str
+    time: str
+    patient_phone: str
+
+    @field_validator("date")
+    @classmethod
+    def _norm_date(cls, v: str) -> str:
+        return normalize_date(v)
+
+    @field_validator("time")
+    @classmethod
+    def _norm_time(cls, v: str) -> str:
+        return normalize_time(v)
+
+    @field_validator("patient_phone")
+    @classmethod
+    def _norm_phone(cls, v: str) -> str:
+        return normalize_phone(v)
+
+
+class HmsExpect(_Strict):
+    appointments: list[ExpectedAppointment] = []
+    exact_count: bool = False
+
+
+class Expect(_Strict):
+    hms: HmsExpect
+
+
 class Scenario(_Strict):
     schema_version: Literal[1]
     id: str = Field(pattern=r"^[a-z0-9][a-z0-9-]{0,63}$")
@@ -58,13 +91,19 @@ class Scenario(_Strict):
     hms_seed: str | None = None
     goal: str | None = None
     turns: list[Turn] = Field(min_length=1)
-    expect: dict[str, Any] | None = None
+    expect: Expect | None = None
     limits: Limits = Field(default_factory=Limits)
 
     @model_validator(mode="after")
     def _first_turn_barge_in_needs_agent_first(self) -> Scenario:
         if not self.agent_speaks_first and self.turns[0].barge_in is not None:
             raise ValueError("barge_in on the first turn needs agent_speaks_first: true")
+        return self
+
+    @model_validator(mode="after")
+    def _expect_needs_hms_seed(self) -> Scenario:
+        if self.expect is not None and self.hms_seed is None:
+            raise ValueError("expect needs hms_seed")
         return self
 
     @field_validator("clock")

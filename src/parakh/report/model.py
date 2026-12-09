@@ -101,6 +101,12 @@ class JudgeReport(_Strict):
         return None if self.status != "ok" or self.scores is None else self.scores.mean()
 
 
+class TaskResult(_Strict):
+    status: Literal["pass", "fail", "error"]
+    diff: list[str] = []
+    reason: str | None = None
+
+
 class Report(_Strict):
     schema_version: Literal[1] = 1
     parakh_version: str
@@ -120,7 +126,7 @@ class Report(_Strict):
     cpu_max_percent: float
     turns: list[TurnReport]
     metrics: Metrics
-    task_success: None = None
+    task_success: TaskResult | None = None
     judge: JudgeReport | None = None
     warnings: list[str]
     # Default so reports written before the judge existed still load under schema_version 1.
