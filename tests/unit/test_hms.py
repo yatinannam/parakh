@@ -147,7 +147,7 @@ def test_doctors_route() -> None:
 def test_hms_serve_help() -> None:
     result = CliRunner().invoke(app, ["hms", "serve", "--help"])
     assert result.exit_code == 0
-    plain = re.sub(r"\[[0-9;]*m", "", result.output)
+    plain = re.sub(chr(27) + r"\[[0-9;]*m", "", result.output)
     assert "--seed" in plain
     assert "--port" in plain
 
