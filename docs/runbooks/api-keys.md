@@ -52,6 +52,16 @@ The benchmark's only Hugging Face requests are the model download (about 3.75 GB
 
 Used only to run Calibrate's text simulation inside WSL. Its key never goes into this repo's `.env`; see [`calibrate-wsl.md`](calibrate-wsl.md).
 
+## GitHub repository secret (the e2e workflow)
+
+The `e2e` workflow (`.github/workflows/e2e.yml`) reads `GROQ_API_KEY` from a GitHub repository secret, not from `.env`.
+
+1. In the repository, open **Settings, Secrets and variables, Actions**, then **New repository secret**.
+2. Name it `GROQ_API_KEY` and paste a Groq key as the value.
+3. Run the workflow by hand (`gh workflow run e2e.yml --ref main`). Until the secret exists, the job prints `skipped: GROQ_API_KEY is not set` and stays green.
+
+Never paste the key into a workflow file, an issue or a log. Pull requests from forks never see the secret, and the workflow has no pull request trigger. If the key leaks, delete it and create a new one in the Groq console, then update the secret.
+
 ## If a key leaks
 
 1. Revoke it at the provider first (Groq console, API Keys, delete).

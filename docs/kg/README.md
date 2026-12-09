@@ -27,6 +27,7 @@ flowchart LR
   ci["GitHub Actions"]
   cli["CLI"]
   degrader["Degrader"]
+  e2e_workflow["e2e workflow"]
   end_state_adapter["EndStateAdapter"]
   heavy_lock["Heavy-model lock"]
   judge["LLM judge"]
@@ -49,6 +50,7 @@ flowchart LR
   t_kg_render["KG renderer"]
   t_no_emoji["No-emoji guard"]
   test_agent["Clinic test agent"]
+  thresholds["Thresholds"]
   transport_codec["Transport + codec"]
   tts_cache["Caller TTS + cache"]
   x_100ms{{"100ms"}}
@@ -74,14 +76,23 @@ flowchart LR
   caller_line -->|calls| degrader
   caller_line -->|depends_on| tts_cache
   ci -->|calls| cli
+  ci -->|calls| e2e_workflow
   ci -->|calls| t_kg_render
   ci -->|calls| t_no_emoji
   cli -->|calls| budget
   cli -->|calls| call_driver
+  cli -->|calls| end_state_adapter
   cli -->|calls| heavy_lock
+  cli -->|calls| mock_hms
   cli -->|calls| recordings
   cli -->|calls| report_compare
+  cli -->|calls| thresholds
   degrader -->|produces| call_driver
+  e2e_workflow -->|calls| cli
+  e2e_workflow -->|calls| mock_hms
+  e2e_workflow -->|calls| test_agent
+  e2e_workflow -->|depends_on| x_edge_tts
+  e2e_workflow -->|depends_on| x_groq
   end_state_adapter -->|calls| mock_hms
   judge -->|depends_on| quota
   judge -->|produces| report
@@ -94,8 +105,11 @@ flowchart LR
   quota -->|depends_on| budget
   quota -->|constrained_by| x_groq
   recordings -->|produces| call_driver
+  report -->|depends_on| end_state_adapter
   report -->|produces| report_compare
+  report -->|depends_on| thresholds
   report -->|depends_on| x_whisper
+  report_compare -->|depends_on| score_task
   scenario -->|produces| tts_cache
   scenario_pack -->|depends_on| scenario
   scenario_pack_kn_ta -->|depends_on| scenario
@@ -154,6 +168,8 @@ flowchart TB
   d2[/"D2 Calibrate text sim in WSL"/]
   d20[/"D20 Real runs skip the judge"/]
   d21[/"D21 Parler adoption thresholds"/]
+  d22[/"D22 Mock HMS ships in the package"/]
+  d23[/"D23 e2e gates on the pipeline"/]
   d3[/"D3 HMS = hospital mgmt system"/]
   d4[/"D4 Scripted caller"/]
   d5[/"D5 Test agent stack"/]
@@ -166,9 +182,11 @@ flowchart TB
   doc_parler_bench[("Parler benchmark note")]
   doc_pipecat_evals[("pipecat.evals note")]
   doc_spec[("Design spec")]
+  e2e_workflow["e2e workflow"]
   heavy_lock["Heavy-model lock"]
   judge["LLM judge"]
   m3(("M3 Indic layer + judge"))
+  m4(("M4 HMS adapter + CI e2e"))
   mock_hms["Mock HMS"]
   normalizer["Script-tolerant normaliser"]
   parler_bench["Parler benchmark"]
@@ -194,6 +212,7 @@ flowchart TB
   t_check_keys["Key check"]
   t_kg_render["KG renderer"]
   test_agent["Clinic test agent"]
+  thresholds["Thresholds"]
   transport_codec["Transport + codec"]
   tts_cache["Caller TTS + cache"]
   x_calibrate{{"Calibrate"}}
@@ -225,8 +244,16 @@ flowchart TB
   d20 -->|documented_in| doc_spec
   d21 -->|documented_in| doc_parler_bench
   d21 -->|documented_in| doc_spec
+  d22 -->|documented_in| doc_spec
+  d22 -->|delivered_in| m4
+  d23 -->|documented_in| doc_spec
+  d23 -->|delivered_in| m4
   d9 -->|mitigates| r_license
   degrader -->|mitigates| r_license
+  e2e_workflow -->|constrained_by| c_secrets
+  e2e_workflow -->|decided_by| d23
+  e2e_workflow -->|mitigates| r_quota
+  e2e_workflow -->|mitigates| r_supply_chain
   heavy_lock -->|constrained_by| c_cpu
   judge -->|constrained_by| c_synthetic
   judge -->|decided_by| d16
@@ -235,6 +262,7 @@ flowchart TB
   judge -->|decided_by| d6
   judge -->|mitigates| r_injection
   m3 -->|decided_by| d15
+  mock_hms -->|decided_by| d22
   mock_hms -->|decided_by| d3
   normalizer -->|decided_by| d19
   normalizer -->|mitigates| r_script
@@ -265,6 +293,7 @@ flowchart TB
   test_agent -->|decided_by| d18
   test_agent -->|decided_by| d5
   test_agent -->|mitigates| r_llm_behaviour
+  thresholds -->|decided_by| d12
   transport_codec -->|mitigates| r_alignment
   transport_codec -->|mitigates| r_privacy
   tts_cache -->|decided_by| d9
@@ -330,9 +359,13 @@ flowchart LR
   end
   subgraph g_m4[" "]
     m4(("M4 HMS adapter + CI e2e"))
+    d22[/"D22 Mock HMS ships in the package"/]
+    d23[/"D23 e2e gates on the pipeline"/]
+    e2e_workflow["e2e workflow"]
     end_state_adapter["EndStateAdapter"]
     mock_hms["Mock HMS"]
     score_task["Task success"]
+    thresholds["Thresholds"]
   end
   subgraph g_m5[" "]
     m5(("M5 Public release"))

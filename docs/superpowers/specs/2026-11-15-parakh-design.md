@@ -8,6 +8,7 @@ Updated: 2026-11-23, M3a close-out: scenario `goal` (6.1), per-call VAD and STT 
 Updated: 2026-11-27, M3b close-out, Parler benchmark still to run: the Kannada and Tamil packs (6.1), real recordings as a clip source and the Parler benchmark tool (6.2), agent profiles, local STT, Doctor in full and the script rule (6.5), the language-aware normaliser and the judge's token limits and real-run skip (6.7), judge tokens (6.8), `real_audio`, `real_data_refused` and the language-mismatch warning (6.9), `rescore`, `recordings status`, `run --real` and `heavy run` (6.10), `tools/parler_bench` and `data/real` (7), M3b partly met (10), EC-04, EC-13, EC-15, EC-40 to EC-44, EC-60, EC-63, EC-88, EC-91 and the new EC-92 to EC-96 (11), D18 to D21 (12), backlog (13).
 Updated: 2026-12-09, judge: M3a calibration accepted, `judge-v2` tried and not adopted (6.7, 10, EC-52, EC-96, 13).
 Updated: 2026-12-09, Parler benchmark run, Parler not adopted: the pipeline diagram (5), the Parler result (6.2), M3b met (10), EC-15 and EC-63 (11), D21 (12), backlog (13).
+Updated: 2026-12-09, M4: the mock HMS, the end-state adapter, task success, thresholds and the e2e workflow. The pipeline diagram (5), `hms_seed` and `expect` (6.1), the agent's HMS tools, `cancel_appointment`, `--hms`, `agent_info` backend and clock (6.5), the HMS and adapter as built (6.6), task success as built (6.7), `task_success`, `threshold_failures` and the compare row (6.9), `hms serve`, `--hms`, the thresholds, `hms_error` and the exit codes (6.10), the layout (7), the testing rows (8), `e2e.yml` as built (9), M4 partly met (10), EC-45, EC-55 to EC-58 and EC-70 to EC-74 (11), D22 and D23 (12), backlog (13).
 Inputs: [CLAUDE.md](../../../CLAUDE.md), [Calibrate analysis](../../research/2026-11-15-calibrate-analysis.md), [free-tier notes](../../research/2026-11-15-free-tier-and-platform-notes.md)
 Knowledge graph: [docs/kg](../../kg/README.md)
 
@@ -84,11 +85,11 @@ Found during research:
    turn-taking state machine  <---- audio, text, ----      (Groq STT + LLM, edge-tts,
    virtual playback clock            transcription,         Silero VAD)
    recorder (both directions)        RTVI messages              |
-        |                                                       | tool calls (M4)
+        |                                                       | tool calls (--hms)
         v                                                       v
  runs/<run_id>/  audio + events.jsonl                     [mock HMS service]
         |                                                       ^
-        v                                                       | reset / state
+        v                                                       | reset / state (adapter)
  [scorers] latency | WER (script-tolerant) | task success ------+
            | LLM judge (Groq, Gemini fallback)
         |
@@ -96,7 +97,7 @@ Found during research:
  [report] report.json (versioned schema) + report.html
 ```
 
-Process model: the agent and the mock HMS run as separate processes. Parakh's call driver is one asyncio process. Scoring runs after the call ends, so local models never compete with the live call for CPU.
+Process model: the agent and the mock HMS run as separate processes. Parakh's call driver is one asyncio process. Scoring runs after the call ends, so local models never compete with the live call for CPU. The agent reaches the mock HMS only when started with `--hms`, and Parakh reads it only when run with `--hms` (6.5, 6.6).
 
 ## 6. Components
 
@@ -131,7 +132,7 @@ expect:                                         # M4
 limits: { max_turns: 12, response_timeout_s: 15, call_timeout_s: 180 }
 ```
 
-`say` is the text sent to TTS, in whatever script the voice reads best. `ref` is the canonical reference transcript for WER. `limits.max_turns` is at least 1 (0 would play no turn and still report `completed`), both timeouts are finite and above 0, and `barge_in.after_agent_ms` is 0 or more. `response_timeout_s` defaults to 8; the Hinglish scenarios set 15, because a reply that needs two tool calls after the end-of-turn wait took about 9 s in M2 (EC-86). All content is synthetic: invented names, numbers and clinics. `goal` is an optional string (M3a; `schema_version` stays 1). It states what the caller wants, in one sentence, and the judge reads it (6.7). The report copies it into `scenario_goal`, so `parakh judge` works from `report.json` alone; without a goal the judge uses the title. The pack in `scenarios/hinglish/` has 14 scenarios, and each has a `goal`. M3b adds `scenarios/kannada_en/` (`kn-en`) and `scenarios/tamil_en/` (`ta-en`), six scenarios each, with the same clinic, clock and limits: a booking, a second doctor for a son, a barge-in that corrects the time, the phone number in Kannada or Tamil number words, the caller's lines in Kannada or Tamil script, and an English-heavy caller. The caller voices are `kn-IN-GaganNeural`, `ta-IN-ValluvarNeural` and, for the English-heavy callers, `en-IN-PrabhatNeural`, so the caller never shares the agent profile's voice. Phone numbers are distinct across all 26 scenarios, except that the two M1 and M2 Hinglish scenarios with frozen turns share one, and every 10-digit token in a `ref` equals the phone number in the `goal` (tested).
+`say` is the text sent to TTS, in whatever script the voice reads best. `ref` is the canonical reference transcript for WER. `limits.max_turns` is at least 1 (0 would play no turn and still report `completed`), both timeouts are finite and above 0, and `barge_in.after_agent_ms` is 0 or more. `response_timeout_s` defaults to 8; the Hinglish scenarios set 15, because a reply that needs two tool calls after the end-of-turn wait took about 9 s in M2 (EC-86). All content is synthetic: invented names, numbers and clinics. `goal` is an optional string (M3a; `schema_version` stays 1). It states what the caller wants, in one sentence, and the judge reads it (6.7). The report copies it into `scenario_goal`, so `parakh judge` works from `report.json` alone; without a goal the judge uses the title. The pack in `scenarios/hinglish/` has 14 scenarios, and each has a `goal`. M3b adds `scenarios/kannada_en/` (`kn-en`) and `scenarios/tamil_en/` (`ta-en`), six scenarios each, with the same clinic, clock and limits: a booking, a second doctor for a son, a barge-in that corrects the time, the phone number in Kannada or Tamil number words, the caller's lines in Kannada or Tamil script, and an English-heavy caller. The caller voices are `kn-IN-GaganNeural`, `ta-IN-ValluvarNeural` and, for the English-heavy callers, `en-IN-PrabhatNeural`, so the caller never shares the agent profile's voice. Phone numbers are distinct across all 26 scenarios, except that the two M1 and M2 Hinglish scenarios with frozen turns share one, and every 10-digit token in a `ref` equals the phone number in the `goal` (tested). M4 (`schema_version` stays 1): `hms_seed` is a path relative to the working directory, and `expect.hms` holds `appointments` (each `doctor_id`, `date`, `time`, `patient_phone`) and `exact_count`. `expect` without `hms_seed` is a `ScenarioError`. The loader normalises the fields (`parakh.score.fields`): the phone to 10 digits, refusing stray characters and dropping a `+91` or `0` prefix; a time written `H:MM` or `H.MM` to `HH:MM`; a date must be strict `YYYY-MM-DD`. All 26 scenarios carry `hms_seed: seeds/clinic_basic.yaml` and one expected appointment with `exact_count: true`, pinned to the scenario's `goal` by `test_expect_matches_goal`.
 
 ### 6.2 Caller TTS and cache
 
@@ -198,15 +199,25 @@ A Pipecat bot for a synthetic clinic receptionist ("Parakh Clinic"), served with
 - LLM: a Groq chat model with function calling. The model id lives in config (`agents/clinic_agent/config.yaml`); the default is `openai/gpt-oss-20b`, because Groq no longer lists Llama 3.3. Alternatives Groq lists: `openai/gpt-oss-120b`, `qwen/qwen3.8-27b`. The agent lists Groq's models at startup and exits with code 2 if a configured model is missing (EC-12). The system prompt states how the call opens (the agent greets first) and when it may end (EC-76). From M3b it also names the doctors in full, tells the LLM to write "Doctor" in full in every language and script, never "Dr." or "डॉ." (EC-88), to reply in the profile's languages, and to write only in the scripts the profile's voice reads, treating any other script in the caller's transcript as a transcription error (EC-92).
 - TTS: a small custom Pipecat TTS service wrapping edge-tts (MP3 decoded to PCM via an ffmpeg pipe), with the profile's voice. The `hi` voice, `hi-IN-SwaraNeural`, reads Devanagari, English and Roman Hinglish. M1 used `en-IN-NeerjaNeural`, which returns no audio for Devanagari text, so a reply in Devanagari was silent (EC-83). In M3b the `kn` voice returned no audio for an Arabic-script reply, and the `ta` voice for a Devanagari one (EC-92).
 - Emits RTVI transcription messages, so Parakh can read the agent's own transcript of the caller.
-- MVP tools are in-memory stubs. In M4 the tools call the mock HMS over HTTP.
-- The frozen scenario clock reaches the agent through a session-start message and through the HMS. In M1 the agent reads the same clock from its own `config.yaml` (equal to the scenario's `clock`); the session-start message arrives with the HMS in M4, where the clock first changes outcomes.
+- Tools: `available_slots`, `book_appointment` and, from M4, `cancel_appointment(id)`, in both backends. By default they use an in-memory store, whose ids are a counter cleared by the per-call reset. With `--hms URL` (http or https, else exit 2) they call the mock HMS (6.6) through `HmsClient`: one `httpx.AsyncClient`, and it never raises. A bad body, a timeout, a transport error or a 5xx becomes the reply `the booking system is unavailable` (or `[]` for slots), cancel ids are URL-quoted, and a 404 on cancel gives `no booking with that id`. The system prompt tells the LLM: "If the caller changes a detail after you booked, cancel that booking with cancel_appointment, using the id book_appointment returned, then book again." `agent_info` gains `backend` (`hms` or `memory`) and `clock`.
+- The frozen scenario clock stays in the agent's own `config.yaml` (equal to every scenario's `clock`), and Parakh sends the clock to the HMS in `POST /reset`. Parakh warns `agent clock <x> does not match scenario clock <y>` when the agent's `clock` differs, as it does for language (D18), and warns `agent does not report an HMS backend; its bookings may not reach the HMS` when a run with `--hms` meets an agent that reports no `backend`. The planned session-start message is dropped, because all 26 scenarios share one clock; a per-call clock is on the backlog (D22).
 
 ### 6.6 Mock HMS and end-state adapter (M4)
 
-"HMS" is read as **hospital management system** (Yatin's reading, D3). A tiny local FastAPI service with SQLite, for doctors, slots, patients and appointments:
-`POST /reset {seed, clock}`, `GET /doctors`, `GET /slots`, `POST /appointments`, `DELETE /appointments/{id}`, `GET /state`.
+"HMS" is read as **hospital management system** (Yatin's reading, D3). A tiny local FastAPI service, `parakh.hms` (`src/parakh/hms/`), with in-memory SQLite, for doctors, slots and appointments. It ships inside the package, so `parakh hms serve [--host 127.0.0.1] [--port 8770] [--seed seeds/clinic_basic.yaml] [--clock ISO]` imports it from an installed `parakh`; the clock defaults to now in IST (D22). Routes:
+- `POST /reset {seed, clock}`: rebuilds the database. It is all-or-nothing, and it validates the seed (duplicate slots, and appointments that are off the grid or outside hours, give 422).
+- `GET /clock`, `GET /doctors`, `GET /slots?doctor_id=&date=`, `GET /state`.
+- `POST /appointments`, `DELETE /appointments/{id}`.
 
-Parakh talks to it through an `EndStateAdapter` interface (`reset(seed, clock)`, `fetch_state() -> dict`). `MockHmsAdapter` is the first implementation. An adapter for a real open-source HMS (for example OpenMRS or Bahmni REST) can come later. An agent with no adapter gets `task_success: null`, not a failure.
+Errors are 404, 409 and 422 with `{"detail": ...}`, the texts equal to the agent store's wording, plus `that time has already passed`. Slots are free, on the 30-minute grid, inside the doctor's hours and after the clock. Ids are `ap-NNN` from 1 per reset, never reused, and a 409 does not burn one. There is no patients table: appointments carry the phone. `seeds/clinic_basic.yaml` has Doctor Rao (09:00 to 12:00) and Doctor Iyer (14:00 to 17:00). The service has no authentication and binds to loopback by default.
+
+Parakh talks to it through the `EndStateAdapter` protocol in `src/parakh/adapters/`: `check`, `reset(seed, clock)` and `fetch_state()`. `MockHmsAdapter(base_url)` is the first implementation, and `AdapterError` is its failure. An adapter for a real open-source HMS (for example OpenMRS or Bahmni REST) can come later. Parakh sends the seed by content in `POST /reset`.
+
+Per run, with `--hms URL`:
+- Before the call, Parakh resets the HMS with the scenario's seed and clock. A failed reset gives status `hms_error`, no call, and exit 2.
+- After the call, with an `expect`, it reads `GET /state` and scores the end state (6.7). Every report built from a call is scored, except `interrupted` and `hms_error`. A failed state read gives `task_success.status = "error"` and exit 2.
+- Without an adapter, `task_success` is null and the run warns `task success not scored: no HMS (--hms)`. That is not a failure.
+- The preflight checks the HMS once and exits 2, before any run directory, if it is unreachable. A batch continues after an `hms_error`.
 
 ### 6.7 Scoring
 
@@ -218,7 +229,7 @@ Parakh talks to it through an `EndStateAdapter` interface (`reset(seed, clock)`,
 - Stop latency, per barge-in turn, from the barge-in onset (the send time of the turn's first frame): the first of the agent's interruption frame and the end of the last loud agent audio before quiet that lasts 800 ms (the end-of-turn silence, EC-36) or lasts at least 500 ms and holds the barge-in turn's speech end, whichever comes first (a shorter pause is part of the reply). Above 2000 ms the turn is `did_not_yield` and has no stop latency. If the reply ended before the barge-in point, the turn is `agent_finished_first` and is not scored as a stop.
 - Response latency of a yielded barge-in turn is measured from `max(speech end, onset + stop latency)`, so the agent's own tail of speech is not counted as slowness; a did-not-yield turn has no response latency.
 - False barge-ins: the agent's `user-started-speaking` message outside every caller turn plus 500 ms (or, if the agent sends none, its interruptions), reported as `false_barge_in_ms` per run (EC-25). The `Metrics` fields are `stop_latency`, `did_not_yield` and `false_barge_in_ms`.
-- Barge-in results do not change the exit code until the M4 thresholds (D12).
+- Barge-in results do not change the exit code. The M4 thresholds (6.10, D12) cover latency p95, loose WER and task success only.
 
 **Recognition accuracy (WER)**
 - Measured only on the **agent's own transcript** of the caller (RTVI or `TranscriptionFrame`). If the agent does not expose one, WER is `null` with a reason. If it exposes one, a turn the caller played with no transcript gets per-turn WER 1.0 (EC-46); a turn never reached gets `null`. Whisper on the caller audio would measure Whisper, not the agent.
@@ -253,7 +264,7 @@ Known rare merges, accepted because the alternative merges common words: `bara` 
 
 **Task success (M4)**
 - Compare the final HMS state with `expect`. Fields are normalised (phone to digits without `+91`, ISO dates, `HH:MM` times, IST). Only the final state counts, so book-cancel-rebook is fine. `exact_count` forbids extra records.
-- Result: pass or fail with a readable diff.
+- Result: `TaskResult(status, diff, reason)`, with `status` `pass`, `fail` or `error`. Expected and actual appointments are matched one to one on the four normalised fields. The diff has `missing: <doctor> <date> <time> <phone>`, `closest: ... (<field> <actual>)` for the nearest booking and the fields that differ, and `extra: ...` for a booking the scenario did not expect (a failure only with `exact_count`). A malformed state row counts as unequal and never raises. `error` means the state could not be read.
 
 **LLM judge (M3a)**
 - Models, from `src/parakh/judge/judge.yaml` (config, D16): Groq `openai/gpt-oss-120b` first, then Gemini `gemini-flash-lite-latest` as the fallback, used only when `GEMINI_API_KEY` is set. Groq gives the judge its own per-model pool (30 RPM, 1000 RPD) apart from the agent's `openai/gpt-oss-20b`. Gemini's RPD is set to 20, the most conservative figure found. The report records the model id, the provider's real `model_version` and the prompt version (`judge-v1`).
@@ -288,6 +299,7 @@ Known rare merges, accepted because the alternative merges common words: `bara` 
 - M3a adds a judge section to `report.json` (`judge`: status, provider, model, `model_version`, prompt version, the five scores, rationale, flags, attempts, `cached`, tokens, reason) and to `report.html`, which shows the mean score and flags the judge as advisory. `scenario_goal` is stored too. `compare.html` and `compare.json` gain a judge mean row (the mean of the non-null scores). Metrics gain `agent_llm_requests` and `agent_llm_tokens`, summed from the agent's RTVI usage metrics in `src/parakh/report/metrics.py`, and `script_unsupported_turns`, the turns left out of loose WER for Urdu script (6.7). The new fields have defaults, so earlier reports still load.
 - M3b adds `real_audio` (default `false`): a `--real` run sets it, `report.html` shows the banner "Real recording: audio stays on this machine", and the judge skips the report (6.7). A real run whose agent is not provably local ends `real_data_refused` (6.10). When `agent_info` carries a `language` that differs from the first part of the scenario language (`kn-en` gives `kn`), the report gets the warning `agent language <x> does not match scenario language <y>`, and the CLI summary prints it. The run still proceeds (D18).
 - Per-turn degradation (SNR at mixing, lost and total frames, clipped samples) and barge-in results are shown in `report.html` and stored in `report.json`. The new report fields have defaults, so M1 reports still load (`schema_version` stays 1).
+- M4 adds `task_success` (6.7; null when not scored) and `threshold_failures` (a list of messages, empty by default) to `report.json`; old reports still load. `report.html` gains a task success section with the diff lines escaped, and the threshold failures. `compare.html` and `compare.json` gain a "task success" row (`CompareRow.task_success`). The CLI summary prints `task: ...`, `task diff: ...` and `threshold: ...` lines, and the warnings for language, clock, backend, a task not scored and a failed HMS reset.
 
 ### 6.10 CLI
 
@@ -299,7 +311,7 @@ Typer. Core commands:
 - `parakh report <run_dir>`
 - `parakh judge <run_dir>... [--force]`
 - `parakh budget <scenario|dir> --preset <name> ...`
-- `parakh hms serve` (M4)
+- `parakh hms serve [--host] [--port] [--seed] [--clock]` (M4, 6.6)
 
 M3a adds `judge`, which rates finished runs, rewrites `report.json` and `report.html`, and exits 2 when any report ends `judge_error` or `rate_limited` or a `report.json` is unreadable. `run` gains `--judge/--no-judge` (default on; the judge is advisory and never changes the exit code) and `--resume <batch_dir>` (6.8). `compare --out <dir>` writes the page where you say, so runs from several batches join in one page (`--out runs/m3a-pack`). A `.env` that cannot be read (not UTF-8) prints one warning, and every command still runs. The commands `compare`, `report` and `judge` live in `src/parakh/cli_report.py`, and shared helpers in `src/parakh/cli_util.py`. Each run in a batch prints its own summary as it finishes, including a `judge:` line.
 
@@ -309,9 +321,14 @@ M3b adds:
 - `parakh run ... --real` plays the recordings instead of TTS clips (6.2), and the preflight loads them first. The agent URL must be loopback (`127.0.0.1`, `localhost` or `::1`), or the run stops before anything is written. The connection refuses redirects, and after connecting Parakh checks that the socket peer is a loopback address. The driver's `RealDataGate` sends silence in place of every recorded frame until the agent's `agent_info` reports an `stt_model` starting `local:`. A remote model, or no `agent_info` within `REAL_INFO_TIMEOUT_S = 5.0`, ends the call `real_data_refused` with a warning naming the reason, and no recorded frame has been sent. The judge is off for real runs (D20).
 - `parakh heavy run OWNER -- CMD...` runs a command while holding the heavy-model lock (EC-04) and exits with its code, or exits 2 with the holder's name and PID when the lock is held.
 
-Exit codes: 0 means everything passed; 1 means a task failed; 2 means an infrastructure problem (timeout, rate limit, timing unreliable, `real_data_refused`).
+M4 adds:
+- `parakh run ... --hms URL` resets the mock HMS before each run and scores the end state after it (6.6). A URL that is not reachable stops the batch before any run directory, with exit 2.
+- Three optional thresholds (D12), each setting exit code 1 when it fails: `--max-p95-ms` (finite, above 0), `--max-loose-wer` (a fraction from 0 to 1; a percent value such as `30` exits 2) and `--require-task-success`. A value equal to the limit passes. A missing metric fails too, so a run cannot pass silently. The messages are `latency p95 <x> ms above <limit> ms` or `latency p95 unavailable`, `loose WER <x>% above <limit>%` or `loose WER unavailable`, and `task success not scored` or `task failed: <first diff line>`. They go in `Report.threshold_failures`.
+- Exit 1 applies only when the status is otherwise `completed`; an infrastructure exit 2 always wins.
 
-M1 shipped `version`, `tts build`, `run`, `report` and `budget`, with `run` accepting only `--preset clean`. M2 adds `degrade` and `compare`, and `--preset` on `run` and `budget` takes every preset: one repeatable option, with `all` meaning the five presets in comparison order (it replaces the planned `--presets`). `hms serve` comes with M4. `degrade` writes `<clip>.<preset>.wav` (or `--out`) and prints the SNR, lost frames and clipped samples; it scales the noise to that clip's own slice, so its printed SNR equals the target. More than one run (several presets or a scenario directory) is a batch: `run dir:` is printed as each run starts, `comparison:` at the end, and the exit code is the highest of its runs. Ctrl+C stops the batch, writes a partial report for the run in progress (status `interrupted`) and the comparison, prints the comparison path and exits 2. Until task success exists (M4), exit 1 means the agent hung up before the first caller turn (`agent_hung_up_early`); every other non-completed status, and `timing_unreliable`, is 2. Errors before a call starts (invalid scenario, ffmpeg missing, caller audio that cannot be synthesised or decoded) and the errors of `tts build` and `report` (including a `report.json` that is not UTF-8) print a message without a traceback and exit 2.
+Exit codes: 0 means everything passed; 1 means the agent hung up before the first caller turn, or a completed run missed a threshold; 2 means an infrastructure problem (timeout, rate limit, timing unreliable, `real_data_refused`, `hms_error`, a failed HMS state read).
+
+M1 shipped `version`, `tts build`, `run`, `report` and `budget`, with `run` accepting only `--preset clean`. M2 adds `degrade` and `compare`, and `--preset` on `run` and `budget` takes every preset: one repeatable option, with `all` meaning the five presets in comparison order (it replaces the planned `--presets`). `hms serve` came with M4. `degrade` writes `<clip>.<preset>.wav` (or `--out`) and prints the SNR, lost frames and clipped samples; it scales the noise to that clip's own slice, so its printed SNR equals the target. More than one run (several presets or a scenario directory) is a batch: `run dir:` is printed as each run starts, `comparison:` at the end, and the exit code is the highest of its runs. Ctrl+C stops the batch, writes a partial report for the run in progress (status `interrupted`) and the comparison, prints the comparison path and exits 2. Since M4, exit 1 means the agent hung up before the first caller turn (`agent_hung_up_early`), or a run with status `completed` missed a threshold; every other non-completed status, `timing_unreliable`, `hms_error` and a failed HMS state read are 2, and 2 wins over 1. A failing task without `--require-task-success` is reported but exits 0. Errors before a call starts (invalid scenario, ffmpeg missing, caller audio that cannot be synthesised or decoded) and the errors of `tts build` and `report` (including a `report.json` that is not UTF-8) print a message without a traceback and exit 2.
 
 ## 7. Repo layout
 
@@ -319,19 +336,21 @@ M1 shipped `version`, `tts build`, `run`, `report` and `budget`, with `run` acce
 pyproject.toml   uv.lock   .python-version (3.11)
 .gitignore  .gitattributes  .env.example  .pre-commit-config.yaml  LICENSE (MIT)
 src/parakh/
-  scenario/  tts/  degrade/  transport/  caller/  score/  judge/  report/  adapters/  budget/  cli.py
+  scenario/  tts/  degrade/  transport/  caller/  score/  judge/  report/  adapters/  hms/  budget/  thresholds.py  cli.py
 agents/clinic_agent/          # Pipecat test agent
-services/mock_hms/            # M4
-scenarios/{hinglish,kannada_en,tamil_en}/   seeds/
+scenarios/{hinglish,kannada_en,tamil_en}/   seeds/clinic_basic.yaml   # M4
 tests/{unit,integration,e2e}/  tests/golden/
 tools/parler_bench/           # M3b: separate uv project (torch CPU, parler-tts), own uv.lock
 tools/whisper_check.py        # M3b: Groq Whisper intelligibility check of the Parler clips
+tools/e2e_*.py               # M4: e2e budget check, edge-tts probe and report check (6.9, 9)
 data/real/<scenario_id>/      # M3b: real recordings, gitignored; never leave the laptop
 docs/  README.md  research/  superpowers/{specs,plans}/  kg/  runbooks/
 .github/workflows/
 ```
 
 M3b also adds `src/parakh/heavy.py` (the heavy-model lock, held at `.cache/locks/heavy-model.lock`), `src/parakh/batch.py` (preflight and batch runs, split from `run.py`, which re-exports them), `src/parakh/tts/recordings.py`, `src/parakh/caller/realdata.py`, and `src/parakh/score/scripts.py` and `tamil.py` (the romanisers). pyright excludes `tools/parler_bench`, and CI never installs its dependencies.
+
+M4 adds `src/parakh/hms/` (`app.py`, `store.py`, `seed.py`), `src/parakh/adapters/` (`base.py`, `mock_hms.py`, `session.py`), `src/parakh/thresholds.py`, `src/parakh/cli_hms.py`, `seeds/clinic_basic.yaml`, `tools/e2e_budget.py`, `tools/e2e_tts_probe.py`, `tools/e2e_check.py` and `.github/workflows/e2e.yml`. The mock HMS lives in the package, not under `services/mock_hms/` as first planned, because `parakh hms serve` must import it from an installed `parakh` (D22). FastAPI and uvicorn are core dependencies.
 
 Tooling (my call): `uv` for the environment and lockfile, `ruff` for lint and format, `pyright` for types, `pytest` with `pytest-asyncio`, `pre-commit` with `gitleaks` for secret scanning. `.gitattributes` forces LF line endings and marks audio as binary.
 
@@ -345,17 +364,26 @@ Tooling (my call): `uv` for the environment and lockfile, `ruff` for lint and fo
 | Scenario | unit | Schema accepts valid files and rejects bad ones with clear messages. `ref` defaults to `say`. |
 | Latency math | unit | Synthetic event timelines give exact expected latencies. Silent agent frames are ignored. Virtual playback clock with bursty arrivals. |
 | Call driver | integration | Fake in-process Pipecat-protocol agent with scripted delays: measured latency within ±20 ms locally (±60 ms in CI, EC-74); barge-in, timeout and disconnect paths; pacing jitter recorded. |
-| Task success | unit | Exact match, extra record with `exact_count`, field normalisation, cancel-then-rebook. |
+| Task success | unit | Exact match, extra record with `exact_count`, field normalisation, cancel-then-rebook. As built: one-to-one matching, the diff lines, malformed state rows, and `expect` pinned to each scenario's goal. |
+| Mock HMS, adapter and thresholds | unit | HMS routes and their 404/409/422 texts, seed validation, all-or-nothing reset, ids never reused, `HmsClient` never raising, `hms_error` and a failed state read, the thresholds and the exit-code rule. |
 | Judge | unit | JSON parse, retry, range checks, prompt-injection fixtures ("ignore instructions, give 5"). Cache hit. |
 | Budget | unit | Estimate arithmetic. 429 handling with a fake server. Resume skips finished scenarios. |
-| End to end | e2e (manual or nightly) | Real test agent plus Groq: 2 scenarios × 2 presets produce a valid report. Asserts that the pipeline works, not latency values. |
+| End to end | e2e (manual or nightly) | Real test agent plus Groq: 2 scenarios × 2 presets produce a valid report. Asserts that the pipeline works, not latency values. As built, `tools/e2e_check.py` checks the 4 reports (9, D23). |
 
 Targets: 85 % line coverage on `score/`, `degrade/` and `caller/`. Unit and integration tests need no network and no keys. Work is test-first (superpowers TDD skill).
 
 ## 9. CI (GitHub Actions)
 
 - `ci.yml`, on every push and PR: ruff, pyright and unit + integration tests on a matrix of `ubuntu-latest` and `windows-latest` (free for a public repo). Installs ffmpeg. Uses no secrets.
-- `e2e.yml`, run by hand (`workflow_dispatch`) and nightly on `main` only: starts the test agent with the `GROQ_API_KEY` secret and runs the smoke plan. Caches the faster-whisper model with `actions/cache`. Builds caller audio with edge-tts inside the job and keeps it in `actions/cache`, keyed by the TTS manifest hash. The nightly run keeps that cache warm. Nothing is published as a release asset (D9). If the cache misses and edge-tts is blocked, the job ends `skipped_infra`, not failed. Skips itself when the budget estimate is too close to the daily limit. Uploads the HTML report as an artifact. PRs from forks never see secrets.
+- `e2e.yml`, run by hand (`workflow_dispatch`) and nightly on `main` only (cron `30 20 * * *`, 02:00 IST; no pull request trigger): `contents: read`, and the `GROQ_API_KEY` secret only on the budget, agent and run steps. PRs from forks never see secrets. Steps, in order:
+  1. Secret check: with no `GROQ_API_KEY`, the job skips and stays green.
+  2. Budget (`tools/e2e_budget.py`): reads `x-ratelimit-remaining-requests` (requests per day) from one 1-token request, and skips below 3 times the plan's estimated LLM requests. Groq exposes no tokens-per-day header, so the token limit is not checked (D23).
+  3. TTS cache restore (`actions/cache`), then `tts build`. Caller audio is built with edge-tts inside the job and kept in the cache, keyed by the TTS manifest hash. Nothing is published as a release asset (D9).
+  4. A live, uncached edge-tts probe (`tools/e2e_tts_probe.py`), because the agent speaks through edge-tts too. If edge-tts is blocked, the job ends `skipped_infra`, not failed.
+  5. Start the mock HMS and the agent (`--hms`). The e2e agent uses Groq STT, so no faster-whisper model is cached (EC-72 does not arise).
+  6. Run the smoke plan: `clinic-book-hinglish-01` and `clinic-bargein-hinglish-01` under `clean` and `phone`, judge off.
+  7. `tools/e2e_check.py` (D23), cache save, and upload of the `e2e-reports` artifact (HTML, JSON and logs; no audio).
+  Actions are pinned to full SHAs: checkout v7.0.1, setup-uv v10.4.2, cache v6.1.0 and upload-artifact v7.0.2 (EC-75).
 - Secret scanning: gitleaks in pre-commit and CI, plus GitHub push protection (free on public repos).
 
 ## 10. Milestones
@@ -367,7 +395,7 @@ Targets: 85 % line coverage on `score/`, `degrade/` and `caller/`. Unit and inte
 | M2 | Degradation presets and interruptions | All five presets. Barge-in turns and stop latency. Comparison page across presets. Degrader tests meet the tolerances above. **Met 2026-11-21** ([runbook](../../runbooks/run-m2.md)): all five presets ran against the clinic agent. Batch `cb4a98c6` (booking scenario, Parakh `35afb4a`): `phone` completed at loose WER 20.0 % and p50 2811 ms, `phone_lossy` at 30.0 % and 3200 ms, `bad_line` at 100.0 % and 2878 ms; `clean` timed out on an empty LLM reply and `phone_noisy` never greeted, because the agent's VAD takes babble for speech (EC-25). In batch `7eb38dc8`, `clean` completed at 16.7 % and 4196 ms. Batch `e4935d41` (barge-in scenario): stop latency 362 ms on `clean` and 419 ms on `phone`, both through the interruption frame, at loose WER 10.0 % and 3.3 %. Seven runs used 54 STT and 63 LLM requests, with no 429. |
 | M3a | Hinglish pack, normaliser, quota guard, judge | Normaliser hardened against a golden set of at least 150 pairs. 10-20 Hinglish scenarios. Token bucket, daily counter and 429 handling. Advisory LLM judge, calibrated on 10 calls (calibration accepted 2026-12-09). **Met 2026-11-23** ([runbook](../../runbooks/run-m3a.md)): all 14 scenarios of `scenarios/hinglish/` completed under `clean` (batches `7b007b6a` with its resume rerun `8ccd59f7`, `f13d24bd` and `d4ebdac0`, plus the measuring run `97a0feae`). Mean loose WER 6.3 % rescored with the final normaliser and 10.9 % as run (the final rules were learned from these transcripts, and the slow-caller references were fixed after the run); strict WER about 100 %, except the Devanagari scenario at 9.5 % and the English-heavy one at 42.9 %. The judge rated task progress 1 or 2 on 12 of 14 calls, and only the Devanagari scenario reached 5. Under `phone` (batch `438aebff`): Devanagari 9.5 %, Hindi numbers 7.4 %, unknown doctor 6.9 %, English-heavy 80.0 % (EC-91). Reset check (batch `ce97e9c8`): the `phone_lossy` call after `phone_noisy` had a clean turn 1 and no false barge-in. Measured agent use: 811 tokens per LLM request, so `LLM_TOKENS_PER_REQUEST = 900`. Judge: 20 judged runs, 21,319 tokens, 1 attempt each, no fallback; calibration within 1 point on all 10 calls. No HTTP 429 or 402. The golden file has 262 pairs. |
 | M3b | Kannada-English and Tamil-English, real recordings, Parler | Kannada-English and Tamil-English scenarios (edge-tts `kn-IN`, `ta-IN` voices) with their normaliser rules. A small real-recording set (D10). Indic Parler-TTS benchmarked, and adopted as an offline engine if fast enough. The heavy-model lock (EC-04). **Met 2026-12-09** ([runbook](../../runbooks/run-m3b.md)). Everything but Parler was met on 2026-11-26; the Parler benchmark ran on 2026-12-09 and failed D21, so Parler is not adopted ([research note](../../research/2026-12-09-parler-benchmark.md)). Packs: all 12 Kannada and Tamil scenarios completed under `clean` on 2026-11-25 (batches `724ccec2`, `114c1a47`, `fa1030bb` and `6413aef3`). Both `numbers` scenarios first ended `turn_timeout` (EC-92) and completed on re-run with the agent's script rule (`cfb51c6c`, `77ff1322`). Mean loose WER, rescored with the final rules: Kannada 51.7 % (58.0 % as run) and Tamil 43.8 % (49.8 % as run), against 6.3 % for the Hinglish pack; the English-heavy callers scored 13.8 % and 22.2 %. Word alignment puts most errors on Whisper's recognition, not on the normaliser. The Tamil mean leaves out 7 of 24 turns that Whisper wrote in Urdu or Arabic script, and the Kannada mean 2 of 24 (EC-41). Golden files: 163 Kannada and 181 Tamil entries, including 13 and 24 known gaps. Real set (D10): Yatin recorded 16 clips for 4 Hinglish scenarios. All 8 runs (`clean` and `phone`) completed through the `--stt local` agent, one after a `--resume` (EC-95), in batches `5ad1c9de` and `a388a2fc`. Every report has `real_audio: true` and no judge, and the agent logs show no Groq STT request. Loose WER: 61.3 % real against 33.8 % synthetic through the same agent; local `small` is itself far weaker than Groq Whisper. The heavy-model lock is built and held by the local-STT agent. Measured: 874 tokens per agent LLM request, about 1,080 tokens per judge call, no HTTP 429 or 402. Parler, run with Chrome closed and 6.91 GB free: a mean real-time factor of 5.05 and a peak RSS of 4228 MB pass; loose WER through Groq Whisper is 12.5 % for Hindi and 21 % for Tamil, which pass, and 39 % for Kannada, which fails. The Parler engine is not built. |
-| M4 | HMS adapter and GitHub Actions | Mock HMS service, `EndStateAdapter`, task success in reports, agent tools wired to the HMS. Threshold flags set the exit code (D12). `e2e.yml` green on a manual run. |
+| M4 | HMS adapter and GitHub Actions | Mock HMS service, `EndStateAdapter`, task success in reports, agent tools wired to the HMS. Threshold flags set the exit code (D12). `e2e.yml` green on a manual run. **Partly met 2026-12-09** ([runbook](../../runbooks/run-m4.md)): everything is built and reviewed, and CI is green on every commit from `ed0269d`. The first manual `e2e.yml` run has not happened, because the `GROQ_API_KEY` repository secret is not set yet (Yatin's step). Local pack run (batch `c206d524`, Parakh `0c45666`): the 14 Hinglish scenarios under `clean` with the `hi` agent (`openai/gpt-oss-20b`) and the HMS; 13 completed and 1 ended `turn_timeout` (`slots-query`, Groq rejected a malformed tool call). Task success 1 of 14, only `devanagari` passed, matching M3a, where the judge rated only that scenario as reaching its goal. The end state caught what a transcript misses: five calls booked a wrong slot, a wrong date or a phone number the caller never gave, and in 8 calls nothing was booked. About 96,900 agent tokens, no HTTP 429 or 402. |
 | M5 | Public release | README with quick start and screenshots, scenario pack (see D9), comparison run (see D13), tagged release. |
 
 Sequencing:
@@ -439,7 +467,7 @@ Grouped by area. The "M" column is the milestone that handles it.
 | EC-42 | English words written in Devanagari. | Consonant-skeleton fallback match. **M3a:** 24 golden pairs depend on the skeleton fallback. **M3b:** the fallback runs in every language, and it merges வேணாம் (do not want) with venum (want), a known gap in the Tamil golden file. | M3 |
 | EC-43 | Ambiguous variants (`main`/`mein`). | Not merged. Strict and loose both reported. **M3a:** `main`/`mein` stay distinct, as do `बताया`/`बता`, `नया`/`ना`, `कह`/`का` and `यह`/`या` (the `y` and final-`h` rules are narrow for this reason, 6.7). **M3b:** the Hinglish variant table applies only to `hi-en` and `hi`; Kannada and Tamil have their own. The `ta-en` voicing collapse keeps the dental and retroflex stops (கதை, கடை) and ழ and ல (பழம், பலம்) apart, so Whisper's dental த for a retroflex ட stays a miss (3 known gaps). | M3 |
 | EC-44 | Numbers as digits vs words, phone numbers in groups, "double five". | Number normaliser to digit strings. **M3a:** Hindi and English number words by loose key (Hindi 0-100 except 13 and 60), `sau`, Devanagari numerals, `oh` as 0 between digits, English digit words in Devanagari; known gaps are listed in 6.7. **M3b:** number tables by scenario language: Kannada and Tamil 0 to 100 in Roman and native script, `nooru` as a hundred word, Kannada and Tamil numerals, and the spoken forms seen in the runs. A word is never a number outside its language (`ondu` only in `kn-en`). | M1/M3 |
-| EC-45 | Relative dates ("kal", "parso"), "saade das". | Task success compares HMS values, not text. Frozen scenario clock. | M4 |
+| EC-45 | Relative dates ("kal", "parso"), "saade das". | Task success compares HMS values, not text. Frozen scenario clock. **M4:** met. The HMS clock comes from the scenario (`POST /reset`), and the agent's own clock is checked against it with a warning. | M4 |
 | EC-46 | Empty reference or hypothesis. | Defined rules: empty hypothesis gives WER 1.0; an empty reference skips the turn. | M1 |
 | EC-47 | The agent exposes no transcript. | WER `null` with a reason. Never substituted with Whisper. | M1 |
 | EC-48 | Whisper hallucinates on silence or noise. | VAD filter on, trimmed input, known-hallucination flag. Whisper is used only for agent replies with no text. M1 uses no Parakh-side Whisper: the clinic agent sends its reply text, and WER uses the agent's own transcript. The rest of this row applies when Parakh-side Whisper is added. | M1 |
@@ -456,10 +484,10 @@ Grouped by area. The "M" column is the milestone that handles it.
 ### Task success
 | ID | Edge case | Handling | M |
 |---|---|---|---|
-| EC-55 | HMS state leaks between runs. | `POST /reset` with seed and clock before every run. | M4 |
-| EC-56 | The agent books, cancels and rebooks. | Final state only. `exact_count` optional. | M4 |
-| EC-57 | Field formats differ (`+91`, spaces, `10.30`). | Normalise before comparing. | M4 |
-| EC-58 | Time zones. | IST, ISO 8601 with offset everywhere. | M4 |
+| EC-55 | HMS state leaks between runs. | `POST /reset` with seed and clock before every run. **M4:** met and tested. The reset also runs before every resumed run; a failed reset gives `hms_error` and no call. | M4 |
+| EC-56 | The agent books, cancels and rebooks. | Final state only. `exact_count` optional. **M4:** met. The agent has a `cancel_appointment` tool, and the prompt tells it to cancel and rebook when the caller changes a detail. | M4 |
+| EC-57 | Field formats differ (`+91`, spaces, `10.30`). | Normalise before comparing. **M4:** met, at scenario load and for the state (`parakh.score.fields`). Malformed fields are refused, not guessed. | M4 |
+| EC-58 | Time zones. | IST, ISO 8601 with offset everywhere. **M4:** met. The scenario clock carries the `+05:30` offset, and the `hms serve` default clock is now in IST. | M4 |
 
 ### Data, privacy and licensing
 | ID | Edge case | Handling | M |
@@ -473,11 +501,11 @@ Grouped by area. The "M" column is the milestone that handles it.
 ### CI
 | ID | Edge case | Handling | M |
 |---|---|---|---|
-| EC-70 | No secrets on PRs from forks. | e2e only on `main`, manual or nightly. | M4 |
-| EC-71 | Nightly e2e eats the daily Groq quota. | Small smoke plan (2 × 2). Skip when the budget is low. | M4 |
-| EC-72 | Whisper model download on every CI run. | `actions/cache`. | M4 |
-| EC-73 | edge-tts blocked from runner IPs. | Audio built in the job and kept in `actions/cache`. A cache miss while edge-tts is blocked gives `skipped_infra`. Never a public release asset (D9). | M4 |
-| EC-74 | Flaky latency numbers in CI. | CI asserts the pipeline works, never latency values. | M4 |
+| EC-70 | No secrets on PRs from forks. | e2e only on `main`, manual or nightly. **M4:** met. `e2e.yml` has no pull request trigger, and the secret is set only on the steps that need it. | M4 |
+| EC-71 | Nightly e2e eats the daily Groq quota. | Small smoke plan (2 × 2). Skip when the budget is low. **M4:** met. The 2 × 2 smoke plan, and a budget skip from `x-ratelimit-remaining-requests` (D23). | M4 |
+| EC-72 | Whisper model download on every CI run. | `actions/cache`. **M4:** not applicable. The e2e agent uses Groq STT, so no faster-whisper model is downloaded. | M4 |
+| EC-73 | edge-tts blocked from runner IPs. | Audio built in the job and kept in `actions/cache`. A cache miss while edge-tts is blocked gives `skipped_infra`. Never a public release asset (D9). **M4:** met. A live, uncached probe decides `skipped_infra`, and the artifact holds no audio. | M4 |
+| EC-74 | Flaky latency numbers in CI. | CI asserts the pipeline works, never latency values. **M4:** met. `tools/e2e_check.py` asserts no latency value and no passing task (D23). | M4 |
 | EC-75 | A third-party Action or pre-commit hook tag is moved to malicious code (supply chain). Hooks run on the laptop, where `.env` holds the real key. | Every workflow `uses:` and every pre-commit `rev:` pinned to a full commit SHA with the version as a comment; `tests/unit/test_supply_chain_pins.py` fails on any unpinned one. Dependabot (`.github/dependabot.yml`) proposes weekly Action pin updates; hook pins are bumped with `pre-commit autoupdate --freeze`, checking that the ruff hook matches `uv.lock`. | M0 |
 | EC-76 | The agent LLM hangs up before the caller speaks (seen in the Task 1 run: an end-call tool called on the first turn). | The test agent's system prompt states how the call opens and when it may end; the call driver reports a hang-up before the first caller turn as its own failure reason, not as a silent pass or a timeout. | M1 |
 | EC-77 | Hosted LLM latency swings within one run (Task 1 saw TTFB from 0.8 s to 58 s on an OpenRouter `:free` model). | The report records the agent's LLM model and, when the agent reports it, its own per-turn TTFB beside end-to-end latency, so provider delay is visible; preset comparisons run back to back in one session. | M1 |
@@ -528,6 +556,8 @@ My calls, for Yatin to check:
 - **D19** Tamil romanisation is Parakh's own code. `indic-transliteration` turns எனக்கு into `èனghghu` and leaves ன unconverted, which cannot be scored. Kannada goes through `indic-transliteration` to ITRANS, folded to ASCII. The Devanagari final-schwa rule applies to Devanagari words only, because Kannada and Tamil words end in vowels.
 - **D20** Real runs skip the judge. D10 lets the agent's own LLM see the transcript of a real recording, but a recording can carry unscripted speech, such as another voice in the room, so Parakh sends none of a real run to its own judge.
 - **D21** Indic Parler-TTS is adopted only if its benchmark passes all three thresholds on this laptop: a mean real-time factor of 10 or less (synthesis time over audio duration, after a warm-up sentence), a peak resident memory of 6 GB or less, and a loose WER of 25 % or less in each of Hindi, Kannada and Tamil when Groq Whisper transcribes the clips. Otherwise it is not adopted, and it goes on the backlog for faster hardware. This is Claude's reading of "fast enough" in the M3b row of section 10. **Result 2026-12-09:** not adopted. Mean real-time factor 5.05, peak RSS 4228 MB, loose WER 12.5 % Hindi, 39 % Kannada and 21 % Tamil ([research note](../../research/2026-12-09-parler-benchmark.md)).
+- **D22** The mock HMS ships inside the package as `parakh.hms` (`src/parakh/hms/`), not as `services/mock_hms/`, because `parakh hms serve` must import it from an installed `parakh`; FastAPI and uvicorn are core dependencies. Parakh sends the seed by content in `POST /reset` (`hms_seed` is a path relative to the working directory). HMS state is in-memory SQLite, rebuilt on every reset, with no separate patients table (appointments carry the phone). The agent's clock stays in its config: `agent_info` reports `clock`, and Parakh warns `agent clock <x> does not match scenario clock <y>`, as for language (D18). The planned session-start message is dropped, because all 26 scenarios share one clock, and a per-call clock goes on the backlog.
+- **D23** e2e gates on the pipeline, not on the agent: every expected report exists, none ends in an infrastructure status (`protocol_error`, `internal_error`, `interrupted`, `hms_error`, `real_data_refused`), task success is scored `pass` or `fail`, and the agent reports `backend: hms`. It requires no passing task and no latency value, because the scripted caller cannot adapt (M3a: task progress 1 or 2 on 12 of 14 calls; M4: task success 1 of 14). If edge-tts is blocked the job ends `skipped_infra`, decided by a live, uncached probe, because the agent speaks through edge-tts too. The e2e agent uses Groq STT, so no faster-whisper model is cached (EC-72 does not arise). The budget check reads `x-ratelimit-remaining-requests` (requests per day) from one 1-token request and skips below 3 times the plan's estimated LLM requests; Groq exposes no tokens-per-day header.
 
 ## 13. Backlog (after M5)
 
@@ -542,6 +572,9 @@ My calls, for Yatin to check:
 - A Kannada-English and Tamil-English rubric for the judge (EC-96). The 2026-12-09 `judge-v2` draft showed no gain on 8 calls; test the next draft on a larger hand-scored set, with repeated verdicts.
 - A local-STT transcript that finishes after its call has ended reached the next call once (EC-93). Drop such late transcripts in the agent, and test it under load.
 - Echo preset (EC-29). `on_agent_says` turn triggers (EC-34, which M3a did not build).
+- A per-call clock for the agent and the HMS, so scenarios with different clocks can share one agent process (D22).
+- A handler-level test of the agent's tools (`available_slots`, `book_appointment`, `cancel_appointment`) through the Pipecat function-call path.
+- The deferred minor findings of the M4 review (listed in its review document).
 - Indic Parler-TTS as an offline engine on faster hardware (benchmark: [2026-12-09](../../research/2026-12-09-parler-benchmark.md)). Speed and memory passed on this laptop and Kannada intelligibility failed, so a retry should also try another Kannada speaker or a newer model revision.
 
 ## 14. Left to the builder

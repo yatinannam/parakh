@@ -181,6 +181,14 @@ uv run --group agent python -m agents.clinic_agent --profile kn --port 8765
 uv run parakh run scenarios/kannada_en --agent ws://127.0.0.1:8765 --preset clean
 ```
 
+To score task success as well, start the mock hospital management system (HMS) and start the agent with `--hms`, so its booking tools call the HMS. Then run with `--hms`. The HMS has no authentication and binds to loopback; keep it that way. The [M4 runbook](docs/runbooks/run-m4.md) covers the details.
+
+```
+uv run parakh hms serve
+uv run --group agent python -m agents.clinic_agent --port 8765 --hms http://127.0.0.1:8770
+uv run parakh run scenarios/hinglish --agent ws://127.0.0.1:8765 --hms http://127.0.0.1:8770
+```
+
 ## Degradation presets and barge-in
 
 Each preset adds one factor to the one before it. The seed is the sha256 of the scenario id and the preset, so a rerun degrades the same way.
@@ -238,11 +246,18 @@ Parakh asks an LLM to rate each call, because WER and latency cannot show whethe
 
 `parakh run` judges by default; pass `--no-judge` to skip it. `parakh judge <run dir>...` rates finished runs, or re-rates them after a rubric change (`--force` ignores the cache). It exits 2 when any report ends `judge_error` or `rate_limited`.
 
+## Task success (M4)
+
+The judge rates a call, but only the end state shows whether the booking happened. With `--hms`, Parakh resets a mock HMS before each call and compares its final state with the scenario's `expect` (doctor, date, time and phone, normalised) after it. The result is `pass`, `fail` or `error`, with a diff of `missing:`, `closest:` and `extra:` lines, and it appears in `report.json`, `report.html` and the comparison page. Only the final state counts, so a booking that is cancelled and rebooked passes. Without `--hms`, task success is not scored.
+
+First pack run (2026-12-09, 14 Hinglish scenarios under `clean`): task success **1 of 14**, and only the Devanagari scenario passed. Five calls booked a wrong slot, a wrong date or a phone number the caller never gave, and in 8 calls nothing was booked. The scripted caller cannot adapt to the agent, so a low rate is the ceiling of a fixed script, not a harness fault. See the [M4 runbook](docs/runbooks/run-m4.md).
+
 ## CLI reference
 
 | Command | What it does | Options |
 |---|---|---|
-| `parakh run SCENARIO --agent URL` | Synthesises the caller audio (cached), runs real-time calls for each scenario and preset, scores them, and writes `report.json` and `report.html` to a new run directory per run. More than one run (several presets, or a scenario directory) is a batch: runs go in `runs/<batch_id>/` and `compare.html` and `compare.json` are rewritten after every run. | `--agent` ws:// or wss:// URL (required). `--preset` (repeatable, or `all`; default `clean`): `clean`, `phone`, `phone_noisy`, `phone_lossy`, `bad_line`. `--runs-dir` (default `runs`). `--agent-rate` sample rate sent to the agent (default 16000). `--cache-dir` (default `.cache/tts`). `--judge/--no-judge` (default on) rates each run with the advisory judge. `--resume BATCH_DIR` skips the pairs that already completed in that batch. `--real` plays your recordings from `data/real/` instead of synthetic audio, only to a local agent with local speech-to-text, and skips the judge. |
+| `parakh run SCENARIO --agent URL` | Synthesises the caller audio (cached), runs real-time calls for each scenario and preset, scores them, and writes `report.json` and `report.html` to a new run directory per run. More than one run (several presets, or a scenario directory) is a batch: runs go in `runs/<batch_id>/` and `compare.html` and `compare.json` are rewritten after every run. | `--agent` ws:// or wss:// URL (required). `--preset` (repeatable, or `all`; default `clean`): `clean`, `phone`, `phone_noisy`, `phone_lossy`, `bad_line`. `--runs-dir` (default `runs`). `--agent-rate` sample rate sent to the agent (default 16000). `--cache-dir` (default `.cache/tts`). `--judge/--no-judge` (default on) rates each run with the advisory judge. `--resume BATCH_DIR` skips the pairs that already completed in that batch. `--real` plays your recordings from `data/real/` instead of synthetic audio, only to a local agent with local speech-to-text, and skips the judge. `--hms URL` resets a mock HMS before each run and scores task success after it. `--max-p95-ms N` fails the run (exit 1) when latency p95 is above N ms. `--max-loose-wer F` fails it when loose WER is above F, a fraction from 0 to 1 (`30` exits 2). `--require-task-success` fails it unless the task passed. A missing metric also fails a threshold. |
+| `parakh hms serve` | Starts the mock hospital management system, a local FastAPI service with in-memory SQLite that the agent books into (`--hms` on the agent). | `--host` (default `127.0.0.1`). `--port` (default 8770). `--seed` (default `seeds/clinic_basic.yaml`). `--clock` ISO time for the HMS clock (default now, IST); `parakh run --hms` resets it per run. |
 | `parakh recordings status PATH...` | For scenario files or directories, lists each turn's recording as found or missing, and the files that match no turn. Decodes each recording on this machine: `ERROR` for a silent or undecodable file, `CHECK` for a clip far too short or too long for its line. Exits 2 when a turn is missing, silent or undecodable; `CHECK` is advice only. | `--real-dir` (default `data/real`). |
 | `parakh heavy run OWNER -- CMD...` | Runs a command while holding the heavy-model lock, so Parler and Whisper never load together. Exits with the command's code, or 2 when the lock is held (the message names the holder and its PID). | |
 | `parakh degrade CLIP --preset P` | Degrades one 16-bit mono WAV with a preset and writes `<clip>.<preset>.wav`; prints the SNR, lost frames and clipped samples. | `--preset` (required). `--out` output path. `--rate` output sample rate (default 16000). `--seed` (default 0). `--cache-dir` (default `.cache/tts`). |
@@ -256,13 +271,13 @@ Parakh asks an LLM to rate each call, because WER and latency cannot show whethe
 
 The estimate counts 3 STT and 3 LLM requests per caller turn, plus one LLM request for the agent's greeting, times the number of presets. It also gives agent LLM tokens (900 per request, measured at 811 in M3a and 874 in M3b), one judge call per run, and judge tokens (1,100 per call). That is a guide, not a bound: the clinic agent's STT runs once per VAD segment, tool calls add LLM turns, and noise presets can add STT requests when the agent's VAD reacts to noise. The seven M2 runs used 54 STT and 63 LLM requests against an estimate of 84 and 91.
 
-Exit codes of `parakh run`; a batch exits with the highest code of its runs. Every status still writes `report.json` and `report.html`. Barge-in results do not change the exit code until the M4 thresholds.
+Exit codes of `parakh run`; a batch exits with the highest code of its runs. Every status still writes `report.json` and `report.html`. Barge-in results do not change the exit code. The optional thresholds (`--max-p95-ms`, `--max-loose-wer`, `--require-task-success`) set exit 1 when a run that is otherwise `completed` misses one; infrastructure exit 2 always wins. A failing task without `--require-task-success` is reported but exits 0.
 
 | Exit | Status |
 |---|---|
-| 0 | `completed`: every caller turn was played and answered, or the agent hung up after answering the last one. |
-| 1 | `agent_hung_up_early`: the agent closed the socket before the first caller turn. |
-| 2 | `turn_timeout`, `call_timeout`, `agent_disconnected`, `agent_unreachable`, `protocol_error`, `internal_error`, `rate_limited` (the agent reported a 429; resumable), `interrupted` (Ctrl+C: the partial report and the comparison are written first), `real_data_refused` (a `--real` run whose agent did not prove local speech-to-text; no recorded audio was sent), or any status when the caller could not keep its 20 ms pace (`timing_unreliable`). |
+| 0 | `completed`: every caller turn was played and answered, or the agent hung up after answering the last one, and no threshold failed. |
+| 1 | `agent_hung_up_early`: the agent closed the socket before the first caller turn. Or a `completed` run missed a threshold. |
+| 2 | `hms_error` (the HMS reset failed, so no call was made), a failed HMS state read (`task_success` status `error`), `turn_timeout`, `call_timeout`, `agent_disconnected`, `agent_unreachable`, `protocol_error`, `internal_error`, `rate_limited` (the agent reported a 429; resumable), `interrupted` (Ctrl+C: the partial report and the comparison are written first), `real_data_refused` (a `--real` run whose agent did not prove local speech-to-text; no recorded audio was sent), or any status when the caller could not keep its 20 ms pace (`timing_unreliable`). |
 
 Errors found before a call starts (unknown preset, a URL that is not ws:// or wss://, an invalid scenario, ffmpeg missing, caller audio that edge-tts cannot synthesise or ffmpeg cannot decode) print a message without a traceback, write no run directory and exit 2. `tts build` exits 2 the same way for an invalid scenario, a synthesis or decode failure and a missing ffmpeg, and `report` for a `report.json` that is missing, not UTF-8 or not a valid report.
 
@@ -392,7 +407,7 @@ limits: { max_turns: 12, response_timeout_s: 15, call_timeout_s: 180 }
 | M2 | Degradation presets (telephone band, 8 kHz, G.711 mu-law, noise, packet loss, clipping), barge-in with stop latency, comparison page, batch runs | Complete (2026-11-21) |
 | M3a | Hinglish pack of 14 scenarios, normaliser hardened on 269 golden pairs, quota guard and resume, advisory LLM judge | Complete (2026-11-23) |
 | M3b | Kannada-English and Tamil-English scenarios, a small real-recording set, the Indic Parler-TTS benchmark, the heavy-model lock | Complete (2026-12-09); Parler benchmarked and not adopted (D21) |
-| M4 | Mock hospital management system and end-state adapter for deterministic task success; end-to-end CI workflow | Planned |
+| M4 | Mock hospital management system and end-state adapter for deterministic task success; threshold flags; end-to-end CI workflow | In progress: all done except the first manual e2e run, which waits for the GROQ_API_KEY repository secret |
 | M5 | Public release: scenario pack, comparison run across presets and agent setups | Planned |
 
 ## Repository layout
@@ -408,19 +423,23 @@ src/parakh/
   report/              report.json model, report.html, the comparison page across presets, rescoring
   judge/               Advisory LLM judge: prompt, strict scores, providers (judge.yaml), cache, fallback
   budget/              Groq usage estimate, the remote_call() guard, token bucket, daily counter and 429 backoff
+  hms/                 Mock hospital management system: FastAPI app, in-memory SQLite store, seed loader (`parakh hms serve`)
+  adapters/            EndStateAdapter protocol and MockHmsAdapter: reset before a run, read the final state after it
+  thresholds.py        The optional exit-1 thresholds: p95 latency, loose WER, task success
   audio.py             WAV, dBFS, resampling, framing, silence trim
   heavy.py             The heavy-model lock (Parler and Whisper never load together)
   run.py               One scored run and the exit code (batch.py: preflight and batch runs)
   cli.py               Command-line interface (cli_report.py: compare, report, judge, rescore, recordings; cli_util.py: helpers)
 agents/clinic_agent/   Pipecat test agent: Silero VAD, Groq or local faster-whisper STT, Groq LLM, edge-tts; hi, kn and ta profiles
 scenarios/             The Hinglish (14), Kannada-English (6) and Tamil-English (6) packs
+seeds/                 HMS seed data (`clinic_basic.yaml`), sent to the HMS at the start of each run
 data/real/             Your recordings of the caller turns; gitignored, never leave the machine
 tests/unit/            Unit tests; no network, no keys
 tests/integration/     Real-time calls against an in-process fake Pipecat agent
 tests/golden/          Normaliser pairs that must and must not match, per language
-tools/                 no_emoji, kg_render, check_keys, whisper_check; calibrate_eval (WSL only); parler_bench (own uv project)
+tools/                 no_emoji, kg_render, check_keys, whisper_check, e2e_budget, e2e_tts_probe, e2e_check; calibrate_eval (WSL only); parler_bench (own uv project)
 docs/                  Spec, plans, research, runbooks, reviews, knowledge graph
-.github/               CI workflow and Dependabot config
+.github/               CI workflow, the e2e workflow (manual and nightly, `main` only) and Dependabot config
 ```
 
 ## Development
@@ -454,6 +473,7 @@ CI runs on Ubuntu and Windows and installs ffmpeg. Unit and integration tests ne
 | [M2 runbook](docs/runbooks/run-m2.md) | The five presets, batch runs, the comparison page, what the M2 runs showed, Groq requests per run, troubleshooting, the run log. |
 | [M3a runbook](docs/runbooks/run-m3a.md) | The Hinglish pack, the judge, resume, measured Groq use, what the M3a runs showed, judge calibration, the run log. |
 | [M3b runbook](docs/runbooks/run-m3b.md) | The Kannada-English and Tamil-English packs, agent profiles, what the runs showed, the judge spot check, real recordings against synthetic runs, local STT speed, the run log. |
+| [M4 runbook](docs/runbooks/run-m4.md) | The mock HMS, the agent with `--hms`, task success, thresholds, the e2e workflow, the first pack run, troubleshooting, the run log. |
 | [Real recordings runbook](docs/runbooks/record-real.md) | Recording your own voice, naming and checking the files, running with `--real`, and what stays on the machine. |
 | [Calibrate analysis](docs/research/2026-11-15-calibrate-analysis.md) | Task 1: what Calibrate covers and lacks, the free-model run, and the verdict. |
 | [`pipecat.evals` note](docs/research/2026-11-16-pipecat-evals-note.md) | What Pipecat's eval harness does and needs, and decision D14. |
