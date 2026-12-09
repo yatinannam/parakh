@@ -6,7 +6,7 @@
 # Edge rels:  depends_on, calls, produces, consumes, constrained_by,
 #             decided_by, mitigates, documented_in, delivered_in, compatible_with
 schema_version: 1
-updated: 2026-12-08
+updated: 2026-12-09
 
 nodes:
   # --- constraints (CLAUDE.md) ---
@@ -19,7 +19,7 @@ nodes:
 
   # --- components ---
   - {id: scenario, type: component, label: "Scenario loader", summary: "M1: YAML validated by pydantic (schema_version 1); BOM and CRLF accepted; ref defaults to say; frozen clock with timezone; limits.", path: src/parakh/scenario}
-  - {id: tts_cache, type: component, label: "Caller TTS + cache", summary: "M1: edge-tts MP3 decoded by ffmpeg to 16 kHz mono; silence trimmed; speech_end_ms at -45 dBFS; sha256 content cache in .cache/tts. M3b: real recordings can replace the clips (recordings node); Parler benchmarked first (parler_bench node, pending).", path: src/parakh/tts}
+  - {id: tts_cache, type: component, label: "Caller TTS + cache", summary: "M1: edge-tts MP3 decoded by ffmpeg to 16 kHz mono; silence trimmed; speech_end_ms at -45 dBFS; sha256 content cache in .cache/tts. M3b: real recordings can replace the clips (recordings node); Parler benchmarked and not adopted (parler_bench node, D21).", path: src/parakh/tts}
   - {id: degrader, type: component, label: "Degrader", summary: "M2: five presets from presets.yaml (clean, phone, phone_noisy, phone_lossy, bad_line). Stages: peak-normalise to -3 dBFS, noise at SNR (white, pink, brown, own-TTS babble; level set once per call), hard clip, 300-3400 Hz band-pass, 8 kHz, own G.711 mu-law (byte-identical to ffmpeg), packet loss (independent or Gilbert bursts), resample to agent rate. Seeds from sha256 parts; per-turn SNR, lost frames and clipped samples reported.", path: src/parakh/degrade}
   - {id: call_driver, type: component, label: "Call driver", summary: "M1: 20 ms absolute-deadline pacer (p99 jitter above 30 ms marks timing unreliable), virtual playback clock (only frames above -45 dBFS count as agent speech, EC-27), turn machine (800 ms silence or bot-stopped-speaking), recorder writing events.jsonl from a thread plus caller.wav and agent.wav. M2: silent frames behind queued audio are not placed, flush on the agent's interruption frame, reply onsets (200 ms gap), caller_frame events with a lost flag, scheduled barge-in (barge_in and barge_in_missed events), bot-stopped hold discarded at a caller turn's end, noise bed streamed between turns.", path: src/parakh/caller}
   - {id: transport_codec, type: component, label: "Transport + codec", summary: "M1: Pipecat protobuf frames over a ws:// or wss:// WebSocket; defensive RTVI parsing; RtviRepeats records each Pipecat 1.16 repeat once (EC-78); agent URL redaction (EC-82). M2: events.py maps agent events, stereo agent audio is downmixed, unsupported agent rates are a protocol error, the protobuf TranscriptionFrame is a twin source and a found twin pair is consumed (EC-78), Pipecat import banner silenced. M3b: loopback checks for real runs (URL host, no redirects, socket peer).", path: src/parakh/transport}
@@ -43,7 +43,7 @@ nodes:
 
   - {id: heavy_lock, type: component, label: "Heavy-model lock", summary: "M3b (EC-04): .cache/locks/heavy-model.lock created exclusively with pid, owner and start; a live holder gives HeavyModelBusy naming it; a stale or unreadable lock is taken over; release deletes only its own. Not re-entrant: the process that loads the model holds it (the --stt local agent for its lifetime, the Parler benchmark itself); parakh heavy run wraps other commands.", path: src/parakh/heavy.py}
   - {id: recordings, type: component, label: "Real recordings + gate", summary: "M3b (D10): data/real/<id>/turn-NN.<ext>, any ffmpeg format, decoded to 16 kHz mono and cached by source sha256; missing, duplicate, undecodable or silent turns fail before the call; recordings status checks each clip locally, with a pace CHECK (EC-94). caller/realdata.py RealDataGate sends silence until the agent reports a local: stt_model, else real_data_refused.", path: src/parakh/tts/recordings.py}
-  - {id: parler_bench, type: component, label: "Parler benchmark", summary: "M3b: separate uv project with CPU torch and pinned parler-tts, outside Parakh's lock and CI; 7 synthetic sentences (hi, kn, ta, en), RTF, peak RSS, versions; tools/whisper_check.py scores loose WER per language through Groq Whisper. Thresholds of D21. Not run yet: needs about 7 GB free.", path: tools/parler_bench}
+  - {id: parler_bench, type: component, label: "Parler benchmark", summary: "M3b: separate uv project with CPU torch and pinned parler-tts, outside Parakh's lock and CI; 7 synthetic sentences (hi, kn, ta, en), RTF, peak RSS, versions; tools/whisper_check.py scores loose WER per language through Groq Whisper. Thresholds of D21. Run 2026-12-09 with Chrome closed: mean RTF 5.05, peak RSS 4228 MB, loose WER hi 12 %, kn 39 %, ta 21 %; Kannada fails, so Parler is not adopted.", path: tools/parler_bench}
   - {id: scenario_pack_kn_ta, type: component, label: "Kannada and Tamil packs", summary: "M3b: 6 kn-en (scenarios/kannada_en) and 6 ta-en (scenarios/tamil_en) clinic scenarios: booking, second doctor, barge-in, phone in native number words, native script, English-heavy; caller voices differ from the agent profile voice; phone numbers distinct across all 26 scenarios except the two frozen M1 and M2 Hinglish ones.", path: scenarios/kannada_en}
   - {id: t_no_emoji, type: component, label: "No-emoji guard", summary: "Fails on emoji in tracked text files; run in pre-commit and CI.", path: tools/no_emoji.py}
 
@@ -58,7 +58,7 @@ nodes:
   - {id: x_gemini, type: external, label: "Gemini API", summary: "Judge fallback. Free tier may train on inputs."}
   - {id: x_openrouter, type: external, label: "OpenRouter :free", summary: "Task 1 only. About 50 req/day."}
   - {id: x_edge_tts, type: external, label: "edge-tts", summary: "LGPL-3.0, unofficial MS read-aloud. No key."}
-  - {id: x_parler, type: external, label: "Indic Parler-TTS", summary: "Apache-2.0, gated with automatic approval (HF_TOKEN). CPU speed unknown: the M3b benchmark is built but not run (needs about 7 GB free); offline only."}
+  - {id: x_parler, type: external, label: "Indic Parler-TTS", summary: "Apache-2.0, gated with automatic approval (HF_TOKEN). On this CPU: RTF about 5 and 4.2 GB peak RSS (benchmark 2026-12-09), but Kannada clips fail intelligibility (39 % loose WER), so it is not adopted (D21); offline only."}
   - {id: x_whisper, type: external, label: "faster-whisper small int8", summary: "MIT. M3b: the clinic agent's --stt local mode (small, int8, CPU, about 1.2 GB), used for real recordings. Parakh-side scoring of agent replies without text is still planned."}
   - {id: x_pipecat, type: external, label: "Pipecat", summary: "BSD-2, pinned pipecat-ai==1.16.0. Protobuf frames: Text, AudioRaw, Transcription, Message, Interruption."}
   - {id: x_pipecat_evals, type: external, label: "pipecat.evals", summary: "New in Pipecat 1.16: scripted and simulated scenarios, cached TTS user, LLM judge, suite runner, 40 ms paced user audio, within_ms budgets. Needs EvalTransport + EvalSerializer in the bot; no degradation, script-tolerant WER or latency distributions."}
@@ -87,7 +87,7 @@ nodes:
   - {id: d18, type: decision, label: "D18 One agent process per language", summary: "--profile hi|kn|ta; Parakh warns on a mismatch and never switches the agent per call; no protocol change.", by: claude}
   - {id: d19, type: decision, label: "D19 Own Tamil romaniser", summary: "indic-transliteration gives unusable Tamil; Kannada through ITRANS folded to ASCII; final-schwa rule for Devanagari only.", by: claude}
   - {id: d20, type: decision, label: "D20 Real runs skip the judge", summary: "A recording can carry unscripted speech, so Parakh sends none of a real run to its own judge.", by: claude}
-  - {id: d21, type: decision, label: "D21 Parler adoption thresholds", summary: "Mean RTF 10 or less, peak RSS 6 GB or less, loose WER 25 % or less per language (hi, kn, ta) by Groq Whisper; else not adopted.", by: claude}
+  - {id: d21, type: decision, label: "D21 Parler adoption thresholds", summary: "Mean RTF 10 or less, peak RSS 6 GB or less, loose WER 25 % or less per language (hi, kn, ta) by Groq Whisper; else not adopted. Result 2026-12-09: not adopted (Kannada 39 %).", by: claude}
 
   # --- risks (edge-case groups, see spec section 11) ---
   - {id: r_timing, type: risk, label: "Timing accuracy", summary: "EC-02, EC-28, EC-36, EC-37, EC-39, EC-81."}
@@ -123,12 +123,13 @@ nodes:
   - {id: doc_review_m3b, type: doc, label: "M3b review", path: docs/reviews/2026-12-08-m3b-review.md}
   - {id: doc_review_m3a, type: doc, label: "M3a review", path: docs/reviews/2026-11-24-m3a-review.md}
   - {id: doc_pipecat_evals, type: doc, label: "pipecat.evals note", path: docs/research/2026-11-16-pipecat-evals-note.md}
+  - {id: doc_parler_bench, type: doc, label: "Parler benchmark note", path: docs/research/2026-12-09-parler-benchmark.md}
 
   # --- milestones ---
   - {id: m0, type: milestone, label: "M0 Foundations + Task 1 run", summary: "Complete 2026-11-16: repo hygiene, CI, tools, Groq key check, Calibrate text sim on free models, final verdict."}
   - {id: m1, type: milestone, label: "M1 MVP clean, latency + WER", summary: "Complete 2026-11-17: run 6b5d9138 against the clinic agent completed with exit 0; 4 turns, latency p50 4808 ms, p95 6769 ms, strict WER 100.0 %, loose WER 16.7 %. pipecat-ai 1.16.0; own call driver (D14)."}
   - {id: m2, type: milestone, label: "M2 Degradation + interruptions", summary: "Complete 2026-11-21: five presets, barge-in with stop latency, comparison page, batch runs, degrade and compare commands. Batch cb4a98c6: phone loose WER 20.0 % (p50 2811 ms), phone_lossy 30.0 % (3200 ms), bad_line 100.0 % (2878 ms); phone_noisy never greeted (agent VAD takes babble for speech). Batch 7eb38dc8: clean 16.7 % (4196 ms). Batch e4935d41: barge-in stop latency 362 ms (clean) and 419 ms (phone). 7 runs, 54 STT and 63 LLM requests."}
-  - {id: m3, type: milestone, label: "M3 Indic layer + judge", summary: "M3a complete 2026-11-23: 14-scenario Hinglish pack, normaliser on 269 golden pairs, quota guard and resume, advisory judge. All 14 completed under clean: mean loose WER 6.3 %, judge task progress 1 or 2 on 12 of 14 calls. 811 tokens per agent LLM request. Judge calibrated within 1 point on 10 of 10 calls; no 429 or 402. M3b partly met 2026-11-26: Kannada-English and Tamil-English packs all completed under clean (mean loose WER rescored 51.7 % and 43.8 %; 2 and 7 of 24 turns excluded for Urdu script), EC-92 found and fixed, 8 of 8 real-recording runs completed through local STT (61.3 % real against 33.8 % synthetic loose WER), heavy-model lock built. Still to do: the Parler benchmark (D21) and, if it passes, the engine."}
+  - {id: m3, type: milestone, label: "M3 Indic layer + judge", summary: "M3a complete 2026-11-23: 14-scenario Hinglish pack, normaliser on 269 golden pairs, quota guard and resume, advisory judge. All 14 completed under clean: mean loose WER 6.3 %, judge task progress 1 or 2 on 12 of 14 calls. 811 tokens per agent LLM request. Judge calibrated within 1 point on 10 of 10 calls; no 429 or 402. M3b partly met 2026-11-26: Kannada-English and Tamil-English packs all completed under clean (mean loose WER rescored 51.7 % and 43.8 %; 2 and 7 of 24 turns excluded for Urdu script), EC-92 found and fixed, 8 of 8 real-recording runs completed through local STT (61.3 % real against 33.8 % synthetic loose WER), heavy-model lock built. M3b met 2026-12-09: Parler benchmarked (RTF 5.05, peak RSS 4228 MB pass; loose WER kn 39 % fails), so Parler is not adopted and the engine is not built."}
   - {id: m4, type: milestone, label: "M4 HMS adapter + CI e2e"}
   - {id: m5, type: milestone, label: "M5 Public release"}
   - {id: backlog, type: milestone, label: "Backlog (after M5)", summary: "100ms adapter, reusable Action + PyPI, telephony WS formats, LLM caller, echo preset. From M3b: Perso-Arabic turns in kn-en and ta-en, judge-v2 rubric, late local-STT transcripts across calls."}
@@ -354,6 +355,9 @@ edges:
   - {from: d19, to: doc_spec, rel: documented_in}
   - {from: d20, to: doc_spec, rel: documented_in}
   - {from: d21, to: doc_spec, rel: documented_in}
+  - {from: d21, to: doc_parler_bench, rel: documented_in}
+  - {from: parler_bench, to: doc_parler_bench, rel: documented_in}
+  - {from: x_parler, to: doc_parler_bench, rel: documented_in}
   - {from: m3, to: doc_plan_m3b, rel: documented_in}
   - {from: m3, to: doc_review_m3b, rel: documented_in}
   - {from: m3, to: doc_runbook_record_real, rel: documented_in}

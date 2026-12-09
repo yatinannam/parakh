@@ -118,9 +118,9 @@ The audio never leaves the machine:
 
 The author recorded 4 Hinglish scenarios (16 clips) on 2026-11-26. All 8 runs, under `clean` and `phone`, completed through the local-STT agent, with no Groq speech-to-text request in the agent logs. Through the same agent, real speech scored 61.3 % mean loose WER against 33.8 % for the synthetic caller. The local `small` model is itself far weaker than Groq's Whisper, so these figures measure it as much as the speech.
 
-## Indic Parler-TTS (pending)
+## Indic Parler-TTS (not adopted)
 
-edge-tts is the only caller voice engine so far, and its audio terms are unclear, so the public scenario pack ships text, not audio. [Indic Parler-TTS](https://huggingface.co/ai4bharat/indic-parler-tts) (Apache-2.0) could supply publishable audio and an offline fallback. [`tools/parler_bench/`](tools/parler_bench/README.md) benchmarks it on the CPU in its own uv project, so torch never enters Parakh's lock or CI. Parler is adopted only if it reaches a real-time factor of 10 or less, a peak memory of 6 GB or less, and a loose WER of 25 % or less in each of Hindi, Kannada and Tamil when Groq Whisper transcribes its clips (D21). The model is gated with automatic approval, so it needs a free Hugging Face read token (`HF_TOKEN`, see the [API keys runbook](docs/runbooks/api-keys.md)). The benchmark has not run yet: it needs about 7 GB of free memory.
+edge-tts is the only caller voice engine so far, and its audio terms are unclear, so the public scenario pack ships text, not audio. [Indic Parler-TTS](https://huggingface.co/ai4bharat/indic-parler-tts) (Apache-2.0) could supply publishable audio and an offline fallback. [`tools/parler_bench/`](tools/parler_bench/README.md) benchmarks it on the CPU in its own uv project, so torch never enters Parakh's lock or CI. Parler is adopted only if it reaches a real-time factor of 10 or less, a peak memory of 6 GB or less, and a loose WER of 25 % or less in each of Hindi, Kannada and Tamil when Groq Whisper transcribes its clips (D21). The model is gated with automatic approval, so it needs a free Hugging Face read token (`HF_TOKEN`, see the [API keys runbook](docs/runbooks/api-keys.md)). The benchmark ran on 2026-12-09, and Parler was not adopted. Speed (a real-time factor of 5.05) and memory (4.2 GB at peak) pass, and so do Hindi (12 %) and Tamil (21 %), but Kannada scores 39 % loose WER ([research note](docs/research/2026-12-09-parler-benchmark.md)). edge-tts stays the only synthetic engine, so the pack still ships text, not audio.
 
 ## Quick start
 
@@ -391,7 +391,7 @@ limits: { max_turns: 12, response_timeout_s: 15, call_timeout_s: 180 }
 | M1 | One Hinglish scenario, clean audio, Pipecat clinic test agent, latency and strict and loose WER, JSON and HTML report | Complete (2026-11-17) |
 | M2 | Degradation presets (telephone band, 8 kHz, G.711 mu-law, noise, packet loss, clipping), barge-in with stop latency, comparison page, batch runs | Complete (2026-11-21) |
 | M3a | Hinglish pack of 14 scenarios, normaliser hardened on 269 golden pairs, quota guard and resume, advisory LLM judge | Complete (2026-11-23) |
-| M3b | Kannada-English and Tamil-English scenarios, a small real-recording set, the Indic Parler-TTS benchmark, the heavy-model lock | In progress: all done except the Parler benchmark, which needs about 7 GB of free memory |
+| M3b | Kannada-English and Tamil-English scenarios, a small real-recording set, the Indic Parler-TTS benchmark, the heavy-model lock | Complete (2026-12-09); Parler benchmarked and not adopted (D21) |
 | M4 | Mock hospital management system and end-state adapter for deterministic task success; end-to-end CI workflow | Planned |
 | M5 | Public release: scenario pack, comparison run across presets and agent setups | Planned |
 

@@ -163,6 +163,7 @@ flowchart TB
   degrader["Degrader"]
   doc_calibrate[("Calibrate analysis")]
   doc_contributing[("CONTRIBUTING")]
+  doc_parler_bench[("Parler benchmark note")]
   doc_pipecat_evals[("pipecat.evals note")]
   doc_spec[("Design spec")]
   heavy_lock["Heavy-model lock"]
@@ -222,6 +223,7 @@ flowchart TB
   d18 -->|documented_in| doc_spec
   d19 -->|documented_in| doc_spec
   d20 -->|documented_in| doc_spec
+  d21 -->|documented_in| doc_parler_bench
   d21 -->|documented_in| doc_spec
   d9 -->|mitigates| r_license
   degrader -->|mitigates| r_license

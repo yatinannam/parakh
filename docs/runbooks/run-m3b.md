@@ -3,7 +3,7 @@
 This runbook covers:
 - Running the Kannada-English and Tamil-English packs against a clinic agent with the matching language profile.
 - Running your real recordings through a local-STT agent (section 6).
-- The Indic Parler-TTS benchmark (pending: see section 7).
+- The Indic Parler-TTS benchmark (not adopted: see section 7).
 - What the first Kannada and Tamil runs showed, and the fixes they led to.
 
 Start with [`run-m1.md`](run-m1.md) for the agent, the key check and the single-run report, with [`run-m2.md`](run-m2.md) for presets and the comparison page, and with [`run-m3a.md`](run-m3a.md) for the judge, `--resume` and batches.
@@ -203,14 +203,25 @@ What the real runs showed:
 - **Two failures came from the agent, not the recordings.** In `5ad1c9de/b4041497` (the first `book` clean try), Groq rejected the agent LLM's tool call (`attempted to call tool 'available_slots<|channel|>commentary'`), so the agent never replied; `--resume` re-ran it as `d76a5095`. In the synthetic `correction` phone call, a late local transcript ("3-4-4", the end of the number turn) counted as the caller speaking again and cancelled the agent's reply.
 - **The guarantees held.** All 8 real reports have `real_audio: true` and no judge, and the agent logs show no Groq STT request.
 
-## 7. Indic Parler-TTS benchmark (pending)
+## 7. Indic Parler-TTS benchmark (not adopted)
 
-Status: not run yet. It needs `HF_TOKEN` in `.env`:
+Run on 2026-12-09. **Ruling: Parler not adopted — Kannada loose WER 39 % above 25 %** (D21). Details: [research note](../research/2026-12-09-parler-benchmark.md).
+
+Before a run:
 1. Accept the model terms on `https://huggingface.co/ai4bharat/indic-parler-tts` while logged in. Approval is automatic, and no card is asked.
 2. Create a read token and add it to `.env` as `HF_TOKEN`.
 3. Check it with `uv run python -m tools.check_keys`.
+4. Check that no `--stt local` agent is running and that about 7 GB is free. On this laptop that means Chrome closed: 6.91 GB was free.
 
-The run, the thresholds and the ruling are in the M3b plan, Task 8. The verdict and the research note link go here.
+The run, from the repository root:
+1. `uv run --project tools/parler_bench python -m parler_bench --out tools/parler_bench/out`. It takes the heavy-model lock itself, so do not wrap it in `parakh heavy run`. It took about 3 minutes, including a 14.5 s model load.
+2. `uv run python -m tools.whisper_check tools/parler_bench/out`. It sends the 7 synthetic clips to Groq Whisper and exits 1 when a threshold fails.
+
+What it showed:
+- **Speed and memory pass.** The mean real-time factor after the warm-up was 5.05 (at most 5.17), and peak RSS was 4228 MB.
+- **Kannada fails intelligibility.** Loose WER was 12 % for Hindi, 21 % for Tamil and 39 % for Kannada. One Kannada clip sent Groq's turbo Whisper into a repetition loop. A diagnostic pass with `whisper-large-v3` removed the loop but still gave 43 % on that clip, because both models heard two words run together.
+- **Kannada and Tamil clips have no silence at either edge**, unlike the Hindi and English clips, so speech may be cut short at the start and end.
+- **The first attempt failed on a dependency clash**, `cannot import name 'runtime_version' from 'google.protobuf'`. The tool now constrains sentencepiece below 0.2.1 (`cb13d53`).
 
 ## Troubleshooting
 
