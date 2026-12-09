@@ -158,7 +158,36 @@ The controller read 8 judged calls, chosen for low language-match scores.
 | `e670e0ec` | ta book | English, one formal Tamil reply | 2 | A point low (3). |
 | `a4dd4f81` | ta english-heavy | English | 4 | Fair. |
 
-So the judge lowered language match for a Tamil reply in the caller's language once. Twice it scored English replies to callers who used English words below the rubric's 3. The cause is the rubric: `judge-v1` exempts only Hinglish mixing and script changes. **Flag for `judge-v2`:** extend that sentence to Kannada-English and Tamil-English, and to the Kannada and Tamil scripts. Yatin confirms later.
+So the judge lowered language match for a Tamil reply in the caller's language once. Twice it scored English replies to callers who used English words below the rubric's 3. The cause is the rubric: `judge-v1` exempts only Hinglish mixing and script changes. **Flag for `judge-v2`:** extend that sentence to Kannada-English and Tamil-English, and to the Kannada and Tamil scripts. Yatin left it to Claude's recommendation, and the trial below did not support it.
+
+## judge-v2 trial (2026-12-09)
+
+The `judge-v2` draft made two changes to the system prompt:
+- It replaced the Hinglish sentence with: "Hinglish (Hindi and English), Kannada-English and Tamil-English, mixed in one sentence in Roman script or in Devanagari, Kannada or Tamil script, are correct and natural registers. Never lower a score because the caller or the agent mixes one of these languages with English or changes script."
+- It added: "A reply in the caller's language but in a more formal style is still in the caller's language: take at most one point off language_match for it."
+
+Method: copies of the 8 spot-check reports and the 10 M3a calibration reports (all synthetic) were judged twice in the scratchpad: once more with `judge-v1` (`parakh judge --force`, to measure noise), and once with `judge-v2`. The run folders were not touched. It cost 37 Groq judge requests and 41,253 tokens.
+
+Language match on the 8 Kannada and Tamil calls:
+
+| Run | Scenario | Controller | Stored v1 | v1 again | v2 |
+|---|---|---|---|---|---|
+| `e20b7ccd` | kn bargein | 3 | 1 | 1 | 2 |
+| `cfb51c6c` | kn numbers | 3 | 2 | 2 | 1 |
+| `6d8a2ac3` | kn script | 3 | 3 | 3 | 2 |
+| `15b24641` | kn book | 3 | 3 | 3 | 2 |
+| `11b2aaf2` | ta numbers | 4 | 2 | 1 | 2 |
+| `8f20373e` | ta script | 2 | 2 | 2 | 1 |
+| `e670e0ec` | ta book | 3 | 2 | 1 | 2 |
+| `a4dd4f81` | ta english-heavy | 4 | 4 | 4 | 4 |
+| Mean gap to the controller | | | 0.75 | 1.0 | 1.1 |
+
+What it showed:
+- **No gain.** v2 raised the one English-reply call that v1 scored 1, but lowered three other English-reply calls and the loanword-only Tamil call by a point. The formal Tamil call (`11b2aaf2`) stayed at 2 against the controller's 4, although v2 dropped its `language_mismatch` flag.
+- **Hinglish held.** On the 10 calibration calls v2 stayed within 1 point of the controller on every item except one: `5f0a2846` language match 3 against 5.
+- **The judge is noisy at temperature 0.** The v1 re-ask moved single scores by up to 2 points from the stored verdicts. `c0ca4538` got understanding 3 and task progress 3, against 5 and 5 stored and 4 and 5 by the controller.
+
+Ruling: `judge-v2` is not adopted, and the prompt stays `judge-v1`. The change sought, about one point on a few calls, is no larger than the noise between two asks. A future rubric change needs a larger hand-scored set, or the mean of repeated verdicts, to show a gain. EC-96 stays open, and the judge stays advisory.
 
 ## 6. Real recordings
 

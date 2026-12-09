@@ -191,7 +191,7 @@ In the first round, a planned barge-in that never happened (the agent had alread
 
 The two barge-in runs were re-judged with `parakh judge --force`. The table shows the re-judged scores, with the first round in brackets. Both stay within 1 point of the controller's scores. The judge means in the run log are the re-judged ones: bargein 3.2 and bargein-correction 3.0.
 
-Yatin confirms this table later.
+**Accepted 2026-12-09.** Yatin left the check to Claude's recommendation, which is to accept the table. A re-ask of all 10 calls with `judge-v1` that day, on copies, moved single scores by up to 2 points: `c0ca4538` got understanding 3 and task progress 3, against 5 and 5 stored and 4 and 5 by the controller. So one verdict can miss the hand check by 2 points on one item; compare runs on mean scores. Details: [`judge-v2` trial](run-m3b.md#judge-v2-trial-2026-12-09).
 
 ## Troubleshooting
 

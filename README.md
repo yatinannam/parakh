@@ -78,7 +78,7 @@ All 14 scenarios of [`scenarios/hinglish/`](scenarios/hinglish/) ran against the
 - **The caller can talk over the agent.** The agent's TTS splits a reply at `डॉ.` and the next sentence takes over 800 ms to synthesise, so the 800 ms end-of-turn rule fires mid-reply (EC-88).
 - **An English-heavy caller breaks on a phone line.** With Whisper language `hi`, band-limited English comes back as Devanagari phonetics, and loose WER under `phone` is 80.0 % (EC-91).
 - **The agent's reset works.** A `phone_lossy` call right after a `phone_noisy` call had a clean first turn and no false barge-in (EC-84).
-- **The judge agrees with a hand check.** On 10 calls it was within 1 point of the controller's own scores on every item, and never lowered language match for a Hinglish reply. Calibration is pending Yatin's confirmation: the table has not been checked by him yet.
+- **The judge agrees with a hand check.** On 10 calls it was within 1 point of the controller's own scores on every item, and never lowered language match for a Hinglish reply. Yatin left the calibration check to Claude's recommendation, and the table was accepted on 2026-12-09. A re-ask that day moved single scores by up to 2 points, so compare runs on mean scores, not on one call.
 
 These numbers come from one agent on one laptop against free tiers. They show what Parakh measures and are not a benchmark of any provider.
 
@@ -97,7 +97,7 @@ The packs [`scenarios/kannada_en/`](scenarios/kannada_en/) and [`scenarios/tamil
 - **Recognition is the bottleneck.** The Hinglish pack scored 6.3 %. Word alignment shows that most Kannada and Tamil errors are words Whisper misheard ("Allah Allah, hat again Allah" for "illa illa, hattu gante alla"), not spellings the normaliser missed.
 - **Script drift silenced the agent.** Whisper wrote some goodbyes in Urdu script, the agent's LLM replied in that script, and the Kannada and Tamil voices cannot read it, so the agent went silent (EC-92). A prompt rule now keeps replies in the scripts the voice reads; both affected scenarios then completed.
 - **The Tamil figure covers fewer turns.** Turns in Urdu or Arabic script are left out of loose WER and listed in the report, so compare the packs together with that count.
-- **The judge's rubric needs a Kannada and Tamil sentence.** In a spot check of 8 calls it marked down a Tamil reply in the caller's own language, and scored English replies to callers who used English words below its own rubric. A `judge-v2` rubric is flagged for review.
+- **The judge's rubric needs a Kannada and Tamil sentence.** In a spot check of 8 calls it marked down a Tamil reply in the caller's own language, and scored English replies to callers who used English words below its own rubric. A `judge-v2` rubric that extended the Hinglish sentence to Kannada and Tamil was tried on 2026-12-09 and not adopted: it scored those 8 calls no closer to the hand check.
 
 ## Real recordings (M3b)
 
