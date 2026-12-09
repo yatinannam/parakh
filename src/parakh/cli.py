@@ -1,6 +1,7 @@
 """Command-line entry point for Parakh."""
 
 import asyncio
+import math
 import wave
 from pathlib import Path
 from typing import Annotated
@@ -184,8 +185,8 @@ def run(
     report a local STT model, and the judge is skipped. The threshold options exit 1
     when a run breaks them; a metric the run lacks breaks its threshold too.
     """
-    if max_p95_ms is not None and max_p95_ms <= 0:
-        raise fail("--max-p95-ms must be greater than 0")
+    if max_p95_ms is not None and not 0 < max_p95_ms < math.inf:
+        raise fail("--max-p95-ms must be a finite number greater than 0")
     if max_loose_wer is not None and not 0 <= max_loose_wer <= 1:
         raise fail("--max-loose-wer is a fraction, e.g. 0.30 for 30 %")
     batch_dirs: list[Path] = []
