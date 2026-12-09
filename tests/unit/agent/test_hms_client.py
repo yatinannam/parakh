@@ -110,3 +110,50 @@ async def test_cancel_tool_frees_slot() -> None:
             backend, "book_appointment", ("dr-rao", "2026-11-20", "09:00", "9845012345")
         )
         assert rebook["ok"] is True
+
+
+def _mock(handler: Any) -> HmsClient:
+    return HmsClient(BASE, transport=httpx.MockTransport(handler))
+
+
+async def test_bad_2xx_bodies_never_raise() -> None:
+    down = {"ok": False, "error": "the booking system is unavailable"}
+    for response in (
+        httpx.Response(200, content=b"not json"),
+        httpx.Response(200, json={"other": 1}),
+    ):
+        client = _mock(lambda _r, resp=response: resp)
+        assert await client.available_slots("dr-rao", "2026-11-20") == []
+        assert await client.book_appointment("dr-rao", "2026-11-20", "10:00", "9845012345") == down
+    created = httpx.Response(201, content=b"<html>")
+    assert await _mock(lambda _r: created).book_appointment("a", "b", "c", "d") == down
+    # cancel ignores the body of a 2xx
+    assert await _mock(lambda _r: httpx.Response(204)).cancel_appointment("ap-001") == {"ok": True}
+
+
+async def test_cancel_id_is_escaped_and_404_mapped() -> None:
+    paths: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        paths.append(request.url.raw_path.decode())
+        return httpx.Response(404, json={"detail": "no such appointment"})
+
+    result = await _mock(handler).cancel_appointment("../slots")
+    assert paths == ["/appointments/..%2Fslots"]
+    assert result == {"ok": False, "error": "no booking with that id"}
+
+
+async def test_cancel_other_4xx_returns_detail() -> None:
+    client = _mock(lambda _r: httpx.Response(422, json={"detail": "bad id"}))
+    assert await client.cancel_appointment("x") == {"ok": False, "error": "bad id"}
+
+
+async def test_timeout_maps_to_unavailable() -> None:
+    def slow(request: httpx.Request) -> httpx.Response:
+        raise httpx.ReadTimeout("slow", request=request)
+
+    client = _mock(slow)
+    down = {"ok": False, "error": "the booking system is unavailable"}
+    assert await client.cancel_appointment("ap-001") == down
+    assert await client.book_appointment("dr-rao", "2026-11-20", "10:00", "9845012345") == down
+    assert await client.available_slots("dr-rao", "2026-11-20") == []
