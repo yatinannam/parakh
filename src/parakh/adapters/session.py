@@ -59,9 +59,17 @@ async def end_state(
     return score_task(scenario.expect.hms, state), []
 
 
-def backend_warnings(agent_info: dict[str, Any], adapter: EndStateAdapter | None) -> list[str]:
-    """With an adapter, warn when the agent does not say it books through the HMS."""
-    if adapter is None or agent_info.get("backend") == "hms":
+def backend_warnings(
+    scenario: Scenario, agent_info: dict[str, Any], adapter: EndStateAdapter | None
+) -> list[str]:
+    """Warn when the agent does not say it books through the HMS.
+
+    Only with an adapter, a seeded scenario and an agent that sent agent_info: without
+    agent_info (an unreachable agent) the missing backend says nothing.
+    """
+    if adapter is None or scenario.hms_seed is None or not agent_info:
+        return []
+    if agent_info.get("backend") == "hms":
         return []
     return [BACKEND_WARNING]
 

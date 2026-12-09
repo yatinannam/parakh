@@ -140,7 +140,8 @@ async def run_scenario(
         message = str(exc).replace(agent_url, redact_url(agent_url))
         warning = f"{type(exc).__name__}: {message}"
         report = fallback_report(scenario, run_id, agent_url, preset, status, [warning], real)
-    if hms_failure is None:  # the end state counts whatever the call's status
+    # The end state counts whatever the call's status, except when there was no agent to book.
+    if hms_failure is None and report.status != "agent_unreachable":
         try:
             report = await _with_end_state(report, scenario, adapter)
         except (KeyboardInterrupt, asyncio.CancelledError):
@@ -163,7 +164,7 @@ async def _with_end_state(
     report: Report, scenario: Scenario, adapter: EndStateAdapter | None
 ) -> Report:
     task, warnings = await end_state(scenario, adapter)
-    warnings += backend_warnings(report.agent_info, adapter)
+    warnings += backend_warnings(scenario, report.agent_info, adapter)
     return report.model_copy(
         update={"task_success": task, "warnings": [*report.warnings, *warnings]}
     )

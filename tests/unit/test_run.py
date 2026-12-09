@@ -1478,3 +1478,25 @@ def test_infra_beats_threshold():
     assert exit_code(report) == 2
     hms = _report("hms_error").model_copy(update={"threshold_failures": ["x"]})
     assert exit_code(hms) == 2
+
+
+async def test_unreachable_agent_is_not_scored(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    scenario, runs, cache = _hms_setup(tmp_path, monkeypatch)
+    adapter = _FakeAdapter()
+    _hms_call(monkeypatch, adapter, agent_info={}, status="agent_unreachable")
+    report, _ = await _hms_run(scenario, runs, cache, adapter)
+    assert report.status == "agent_unreachable"
+    assert report.task_success is None
+    assert _BACKEND_WARNING not in report.warnings
+    assert _NO_HMS_WARNING not in report.warnings
+    assert adapter.calls == ["reset"]  # no state read
+
+
+async def test_no_backend_warning_without_hms_seed(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    head = _HMS_SCENARIO_YAML.split("expect:")[0]  # expect needs hms_seed, so drop both
+    text = head.replace("hms_seed: seed.yaml\n", "")
+    scenario, runs, cache = _hms_setup(tmp_path, monkeypatch, text)
+    adapter = _FakeAdapter(state={"clock": "x", "appointments": [_BOOKED]})
+    _hms_call(monkeypatch, adapter, agent_info={"name": "bot"})
+    report, _ = await _hms_run(scenario, runs, cache, adapter)
+    assert _BACKEND_WARNING not in report.warnings

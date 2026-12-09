@@ -217,7 +217,12 @@ def test_preflight_fails_when_hms_unreachable(base: Path) -> None:
 
 
 def test_report_json_holds_task_success(base: Path) -> None:
-    with hms_server() as hms, background_agent(FakeBehaviour(transcripts=["one", "two"])) as url:
+    with (
+        hms_server() as hms,
+        background_agent(
+            FakeBehaviour(transcripts=["one", "two"], agent_info={"name": "bot"})
+        ) as url,
+    ):
         result = _invoke(base, url, hms)
     assert result.exit_code == 0, result.output
     (run_dir,) = list((base / "runs").iterdir())
