@@ -9,6 +9,12 @@ goal: "A successful call books Dr. Rao for kal (2026-11-20) at 09:00 and confirm
 caller:
   voice: hi-IN-SwaraNeural
   rate: "-20%"
+hms_seed: seeds/clinic_basic.yaml
+expect:
+  hms:
+    appointments:
+      - { doctor_id: dr-rao, date: "2026-11-20", time: "09:00", patient_phone: "9590123987" }
+    exact_count: true
 turns:
   - say: "Umm, hello, haan toh, mujhe Dr. Rao ke saath appointment chahiye."
     ref: "hello haan toh mujhe doctor rao ke saath appointment chahiye"

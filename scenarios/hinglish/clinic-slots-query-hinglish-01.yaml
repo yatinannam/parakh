@@ -9,6 +9,12 @@ goal: "A successful call asks which morning slots Dr. Rao has kal, books kal (20
 caller:
   voice: hi-IN-MadhurNeural
   rate: "+0%"
+hms_seed: seeds/clinic_basic.yaml
+expect:
+  hms:
+    appointments:
+      - { doctor_id: dr-rao, date: "2026-11-20", time: "09:30", patient_phone: "9448765210" }
+    exact_count: true
 turns:
   - say: "Hello, Dr. Rao ke saath kal subah kaun se slots khaali hain?"
     ref: "hello doctor rao ke saath kal subah kaun se slots khaali hain"

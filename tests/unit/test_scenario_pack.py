@@ -129,3 +129,26 @@ def test_pack_budget_within_limits_for_one_preset():
     est = estimate(ALL, presets=1)
     assert est.stt_calls <= GROQ_STT_LIMITS["rpd"]
     assert est.llm_calls <= GROQ_LLM_ASSUMED["rpd"]
+
+
+def test_expect_matches_goal():
+    from parakh.hms.seed import load_seed
+
+    seed = load_seed(ROOT.parent / "seeds" / "clinic_basic.yaml")
+    hours = {d.id: d for d in seed.doctors}
+    assert len(ALL) == 26
+    for s in ALL:
+        goal = s.goal or ""
+        assert s.hms_seed == "seeds/clinic_basic.yaml", s.id
+        assert s.expect is not None, s.id
+        assert s.expect.hms.exact_count is True, s.id
+        assert len(s.expect.hms.appointments) == 1, s.id
+        appt = s.expect.hms.appointments[0]
+        doctor = re.findall(r"Dr\. (Rao|Iyer)", goal)[-1]
+        when = re.findall(r"\((\d{4}-\d{2}-\d{2})\) at (\d{2}:\d{2})", goal)[-1]
+        phone = re.findall(r"\b\d{10}\b", goal)[-1]
+        assert appt.doctor_id == f"dr-{doctor.lower()}", s.id
+        assert (appt.date, appt.time) == when, s.id
+        assert appt.patient_phone == phone, s.id
+        doc = hours[appt.doctor_id]
+        assert str(doc.start) <= appt.time < str(doc.end), s.id

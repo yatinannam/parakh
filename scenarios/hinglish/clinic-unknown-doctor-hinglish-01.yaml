@@ -9,6 +9,12 @@ goal: "A successful call first asks for Dr. Sharma, who is not at the clinic, th
 caller:
   voice: en-IN-NeerjaNeural
   rate: "+0%"
+hms_seed: seeds/clinic_basic.yaml
+expect:
+  hms:
+    appointments:
+      - { doctor_id: dr-rao, date: "2026-11-20", time: "11:30", patient_phone: "9341678900" }
+    exact_count: true
 turns:
   - say: "Hello, mujhe Dr. Sharma ke saath appointment chahiye."
     ref: "hello mujhe doctor sharma ke saath appointment chahiye"

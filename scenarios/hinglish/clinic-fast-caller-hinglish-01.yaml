@@ -9,6 +9,12 @@ goal: "A successful call books Dr. Iyer for parso (2026-11-21) at 14:30 and conf
 caller:
   voice: hi-IN-MadhurNeural
   rate: "+25%"
+hms_seed: seeds/clinic_basic.yaml
+expect:
+  hms:
+    appointments:
+      - { doctor_id: dr-iyer, date: "2026-11-21", time: "14:30", patient_phone: "9731556677" }
+    exact_count: true
 turns:
   - say: "Hello, mujhe Dr. Iyer ke saath parso dhaai baje ka appointment chahiye."
     ref: "hello mujhe doctor iyer ke saath parso dhaai baje ka appointment chahiye"

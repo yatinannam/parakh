@@ -9,6 +9,12 @@ goal: "A successful call first asks Dr. Rao for kal at 15:00, which is outside h
 caller:
   voice: hi-IN-SwaraNeural
   rate: "+0%"
+hms_seed: seeds/clinic_basic.yaml
+expect:
+  hms:
+    appointments:
+      - { doctor_id: dr-rao, date: "2026-11-20", time: "11:30", patient_phone: "9900123456" }
+    exact_count: true
 turns:
   - say: "Hello, mujhe Dr. Rao se kal teen baje ka appointment chahiye."
     ref: "hello mujhe doctor rao se kal teen baje ka appointment chahiye"

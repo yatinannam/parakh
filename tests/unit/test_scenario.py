@@ -1,3 +1,4 @@
+import re
 from datetime import timedelta
 from pathlib import Path
 
@@ -20,7 +21,10 @@ def _write(tmp_path: Path, text: str | bytes, name: str = "s.yaml") -> Path:
 
 
 def _example_text() -> str:
-    return EXAMPLE.read_text(encoding="utf-8")
+    # The pack scenario now carries hms_seed and expect; tests that add their own
+    # start from the bare scenario.
+    text = EXAMPLE.read_text(encoding="utf-8")
+    return re.sub(r"^hms_seed:.*\n(?:expect:\n(?:[ ]+.*\n)+)?", "", text, flags=re.M)
 
 
 def test_example_scenario_loads():

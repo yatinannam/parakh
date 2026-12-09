@@ -9,6 +9,12 @@ goal: "A successful call books Dr. Iyer, the paediatrician, for the caller's son
 caller:
   voice: ta-IN-ValluvarNeural
   rate: "+0%"
+hms_seed: seeds/clinic_basic.yaml
+expect:
+  hms:
+    appointments:
+      - { doctor_id: dr-iyer, date: "2026-11-21", time: "16:00", patient_phone: "9884672310" }
+    exact_count: true
 turns:
   - say: "Hello, en paiyanukku Dr. Iyer kitta appointment venum."
     ref: "hello en paiyanukku doctor iyer kitta appointment venum"

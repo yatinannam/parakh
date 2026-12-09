@@ -9,6 +9,12 @@ goal: "A successful call books Dr. Rao for naale (2026-11-20) at 09:30 and confi
 caller:
   voice: en-IN-PrabhatNeural
   rate: "+0%"
+hms_seed: seeds/clinic_basic.yaml
+expect:
+  hms:
+    appointments:
+      - { doctor_id: dr-rao, date: "2026-11-20", time: "09:30", patient_phone: "8095127364" }
+    exact_count: true
 turns:
   - say: "Hi, I need an appointment with Dr. Rao tomorrow, swalpa early if possible."
     ref: "hi i need an appointment with doctor rao tomorrow swalpa early if possible"
