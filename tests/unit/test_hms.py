@@ -1,15 +1,18 @@
 """The mock HMS: routes, rules, seed loading and the serve command."""
 
+import sqlite3
 from datetime import datetime
 from pathlib import Path
 
 import pytest
+import yaml
 from fastapi.testclient import TestClient
 from typer.testing import CliRunner
 
 from parakh.cli import app
 from parakh.hms.app import create_app
-from parakh.hms.seed import HmsSeed, load_seed
+from parakh.hms.seed import HmsSeed, SeedAppointment, load_seed
+from parakh.hms.store import HmsStore
 from parakh.scenario import ScenarioError
 
 SEED = Path(__file__).resolve().parents[2] / "seeds" / "clinic_basic.yaml"
@@ -144,3 +147,51 @@ def test_hms_serve_help() -> None:
     result = CliRunner().invoke(app, ["hms", "serve", "--help"])
     assert result.exit_code == 0
     assert "--seed" in result.output
+
+
+def _appt(time: str, date: str = "2026-11-20") -> dict[str, str]:
+    return {"doctor_id": "dr-rao", "date": date, "time": time, "patient_phone": "9845012345"}
+
+
+def test_reset_rejects_conflicting_seed() -> None:
+    c = _client()
+    assert _book(c).status_code == 201
+    seed = load_seed(SEED).model_dump()
+    seed["appointments"] = [_appt("09:00"), _appt("09:00")]
+    r = c.post("/reset", json={"seed": seed, "clock": "2026-11-21T08:00:00+05:30"})
+    assert r.status_code == 422
+    assert isinstance(r.json()["detail"], str)
+    assert [a["id"] for a in c.get("/state").json()["appointments"]] == ["ap-001"]
+    assert c.get("/clock").json()["clock"].startswith("2026-11-19T10:00")
+
+
+def test_seed_appointment_off_grid_rejected(tmp_path: Path) -> None:
+    for time in ("13:07", "10:15", "12:00"):
+        data = load_seed(SEED).model_dump()
+        data["appointments"] = [_appt(time)]
+        path = tmp_path / f"seed {time.replace(':', '')}.yaml"
+        path.write_text(yaml.safe_dump(data), encoding="utf-8")
+        with pytest.raises(ScenarioError, match="seed"):
+            load_seed(path)
+    dup = load_seed(SEED).model_dump()
+    dup["appointments"] = [_appt("09:00"), _appt("09:00")]
+    path = tmp_path / "dup seed.yaml"
+    path.write_text(yaml.safe_dump(dup), encoding="utf-8")
+    with pytest.raises(ScenarioError, match="dup seed.yaml"):
+        load_seed(path)
+
+
+def test_failed_load_keeps_old_state() -> None:
+    store = HmsStore(load_seed(SEED), datetime.fromisoformat(CLOCK))
+    store.book("dr-rao", "2026-11-20", "09:00", "9845012345")
+    bad = load_seed(SEED).model_copy(
+        update={
+            "appointments": [SeedAppointment(**_appt("09:00")), SeedAppointment(**_appt("09:00"))]
+        }
+    )
+    with pytest.raises(sqlite3.IntegrityError):
+        store.reset(bad, datetime.fromisoformat("2026-11-25T08:00:00+05:30"))
+    state = store.state()
+    assert [a["id"] for a in state["appointments"]] == ["ap-001"]  # type: ignore[attr-defined]
+    assert str(state["clock"]).startswith("2026-11-19T10:00")
+    assert store.book("dr-rao", "2026-11-20", "09:30", "9845012345")["id"] == "ap-002"

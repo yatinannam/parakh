@@ -28,7 +28,7 @@ def _fmt(minutes: int) -> str:
 class HmsStore:
     def __init__(self, seed: HmsSeed, clock: datetime) -> None:
         self._lock = threading.Lock()
-        self._db = sqlite3.connect(":memory:", check_same_thread=False)
+        self._db = sqlite3.connect(":memory:", check_same_thread=False, isolation_level=None)
         self._db.row_factory = sqlite3.Row
         self._slot = 30
         self._clock = clock
@@ -36,30 +36,39 @@ class HmsStore:
         self._load(seed, clock)
 
     def _load(self, seed: HmsSeed, clock: datetime) -> None:
+        """Replace all state, or change nothing: any error rolls the transaction back."""
         if clock.utcoffset() is None:
             raise ValueError("clock needs a UTC offset")
-        self._db.executescript(
-            "DROP TABLE IF EXISTS doctors; DROP TABLE IF EXISTS appointments;"
-            "CREATE TABLE doctors (id TEXT PRIMARY KEY, name TEXT, specialty TEXT,"
-            " start TEXT, end TEXT, position INTEGER);"
-            "CREATE TABLE appointments (id TEXT PRIMARY KEY, doctor_id TEXT, date TEXT,"
-            " time TEXT, patient_phone TEXT, UNIQUE (doctor_id, date, time));"
-        )
+        self._db.execute("BEGIN")
+        try:
+            self._db.execute("DROP TABLE IF EXISTS doctors")
+            self._db.execute("DROP TABLE IF EXISTS appointments")
+            self._db.execute(
+                "CREATE TABLE doctors (id TEXT PRIMARY KEY, name TEXT, specialty TEXT,"
+                " start TEXT, end TEXT, position INTEGER)"
+            )
+            self._db.execute(
+                "CREATE TABLE appointments (id TEXT PRIMARY KEY, doctor_id TEXT, date TEXT,"
+                " time TEXT, patient_phone TEXT, UNIQUE (doctor_id, date, time))"
+            )
+            for i, d in enumerate(seed.doctors):
+                self._db.execute(
+                    "INSERT INTO doctors VALUES (?, ?, ?, ?, ?, ?)",
+                    (d.id, d.name, d.specialty, d.start, d.end, i),
+                )
+            for n, a in enumerate(seed.appointments, start=1):
+                self._insert(f"ap-{n:03d}", a.doctor_id, a.date, a.time, a.patient_phone)
+            self._db.execute("COMMIT")
+        except BaseException:
+            self._db.execute("ROLLBACK")
+            raise
         self._slot = seed.slot_minutes
         self._clock = clock
-        self._next = 1
-        for i, d in enumerate(seed.doctors):
-            self._db.execute(
-                "INSERT INTO doctors VALUES (?, ?, ?, ?, ?, ?)",
-                (d.id, d.name, d.specialty, d.start, d.end, i),
-            )
-        for a in seed.appointments:
-            self._insert(a.doctor_id, a.date, a.time, a.patient_phone)
-        self._db.commit()
+        self._next = len(seed.appointments) + 1
 
-    def _insert(self, doctor_id: str, date: str, time: str, phone: str) -> dict[str, str]:
-        ap_id = f"ap-{self._next:03d}"
-        self._next += 1
+    def _insert(
+        self, ap_id: str, doctor_id: str, date: str, time: str, phone: str
+    ) -> dict[str, str]:
         self._db.execute(
             "INSERT INTO appointments VALUES (?, ?, ?, ?, ?)", (ap_id, doctor_id, date, time, phone)
         )
@@ -145,17 +154,15 @@ class HmsStore:
             if not self._is_future(date, m):
                 raise HmsError(422, "that time has already passed")
             try:
-                row = self._insert(doctor_id, date, time, phone)
+                row = self._insert(f"ap-{self._next:03d}", doctor_id, date, time, phone)
             except sqlite3.IntegrityError:
-                self._db.rollback()
                 raise HmsError(409, "time slot is already booked") from None
-            self._db.commit()
+            self._next += 1
             return row
 
     def cancel(self, appointment_id: str) -> None:
         with self._lock:
             cur = self._db.execute("DELETE FROM appointments WHERE id = ?", (appointment_id,))
-            self._db.commit()
             if cur.rowcount == 0:
                 raise HmsError(404, f"unknown appointment {appointment_id}")
 

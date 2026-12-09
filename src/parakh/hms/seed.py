@@ -10,6 +10,10 @@ from parakh.scenario.model import ScenarioError
 from parakh.score.fields import FieldError, normalize_date, normalize_phone, normalize_time
 
 
+def _minutes(hhmm: str) -> int:
+    return int(hhmm[:2]) * 60 + int(hhmm[3:])
+
+
 class _Strict(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -63,9 +67,22 @@ class HmsSeed(_Strict):
         ids = [d.id for d in self.doctors]
         if len(set(ids)) != len(ids):
             raise ValueError("doctor ids must be unique")
+        hours = {d.id: d for d in self.doctors}
+        seen: set[tuple[str, str, str]] = set()
         for a in self.appointments:
-            if a.doctor_id not in ids:
+            doc = hours.get(a.doctor_id)
+            if doc is None:
                 raise ValueError(f"appointment names unknown doctor {a.doctor_id!r}")
+            m, lo, hi = _minutes(a.time), _minutes(doc.start), _minutes(doc.end)
+            if (m - lo) % self.slot_minutes != 0 or not lo <= m < hi:
+                raise ValueError(
+                    f"appointment {a.doctor_id} {a.date} {a.time} is off the "
+                    f"{self.slot_minutes}-minute grid or outside {doc.start}-{doc.end}"
+                )
+            key = (a.doctor_id, a.date, a.time)
+            if key in seen:
+                raise ValueError(f"two appointments for {a.doctor_id} on {a.date} at {a.time}")
+            seen.add(key)
         return self
 
 
