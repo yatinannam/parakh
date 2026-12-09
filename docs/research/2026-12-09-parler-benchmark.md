@@ -9,7 +9,7 @@ Outcome: **Ruling: Parler not adopted — Kannada loose WER 39 % above 25 %.** S
 | Item | Value |
 |---|---|
 | Hardware | Intel Core Ultra 5 225U, 16 GB RAM (15.48 GB visible to Windows), no GPU, Windows 11 |
-| Free memory before the run | 6.91 GB, with Chrome closed (about 3 GB with it open) |
+| Free memory before the run | 6.91 GB, with Chrome closed (about 3 GB with it open), read from `Win32_OperatingSystem` just before the run |
 | Software | torch 2.15.0+cpu, transformers 4.46.1, parler-tts 0.2.2 (pinned commit `d108732c`), sentencepiece 0.2.0, protobuf 4.25.9 |
 | Text encoder | `google/flan-t5-large` tokenizer, as the model card sets |
 | Command | `uv run --project tools/parler_bench python -m parler_bench --out tools/parler_bench/out`, which takes the heavy-model lock itself |
@@ -33,7 +33,7 @@ Model load took 14.5 s. RTF is synthesis time over audio duration.
 | s07-ta | ta | 1.87 | 9.48 | 5.07 | 4228 |
 
 - Mean RTF after the warm-up: **5.05** (maximum 5.17). The RTF is flat across languages and sentence lengths.
-- Peak RSS: **4228 MB**. Memory stopped growing after the second sentence.
+- Peak RSS: **4228 MB**. Memory stopped growing after the third synthesis (s03-hi).
 
 ## Intelligibility
 
@@ -49,7 +49,7 @@ Model load took 14.5 s. RTF is synthesis time over audio duration.
 | s06-ta | 43 % | வணக்கம் நாளக்கு டாக்டர் ராவ்கிட்ட அப்போய்ண்மென்ட் வேணும். |
 | s07-ta | 0 % | நாளை மாலை நான்கு மனிக்கு வரலாமா? |
 
-Mean per language: Hindi **12 %**, Kannada **39 %**, Tamil **21 %**, English 8 %.
+Mean per language: Hindi **12.5 %**, Kannada **39 %** (38.6), Tamil **21 %** (21.4), English 8 %. `whisper_check.py` prints Hindi as 12 %, because Python rounds half to even.
 
 - s03-hi: Whisper wrote the spoken digits as numerals grouped like a phone number (`979-2001-846`, where the text says 9739 201 846): it dropped a 3 and added a 0.
 - s04-kn: the turbo model fell into a repetition loop on "ಮೆಂಟ್" and lost the final word "ಬೇಕು". It also joined "ರಾವ್ ಜೊತೆ" into one word.
@@ -70,8 +70,8 @@ Claude cannot listen to audio, so these notes are measurements of three clips, n
 | s06-ta | -30 dBFS | -31 dBFS | -65 dBFS | -3.1 dBFS |
 
 - No clip clips (no sample at full scale). All are 44.1 kHz mono 16-bit.
-- The Hindi and English clips start and end in silence.
-- All four Kannada and Tamil clips start and end with signal (-26 to -37 dBFS in the first and last 50 ms). Speech may be cut at both edges. Whisper still heard the first and last words of s04-kn and s06-ta, so any cut is short.
+- Both Hindi clips start and end in silence (-79 dBFS or quieter at the start, -65 or quieter at the end). The English warm-up starts at -40 dBFS and ends at -54.
+- All four Kannada and Tamil clips start and end with signal: s04-kn and s06-ta as in the table, s05-kn at -26 and -27 dBFS, and s07-ta at -32 and -31 dBFS. Speech may be cut at both edges. Whisper still heard the first and last words of s04-kn and s06-ta, so any cut is short.
 
 ## Verdict against D21
 
@@ -79,7 +79,7 @@ Claude cannot listen to audio, so these notes are measurements of three clips, n
 |---|---|---|---|
 | Mean RTF after warm-up | 10 or less | 5.05 | Pass |
 | Peak RSS | 6000 MB or less | 4228 MB | Pass |
-| Loose WER, Hindi | 25 % or less | 12 % | Pass |
+| Loose WER, Hindi | 25 % or less | 12.5 % | Pass |
 | Loose WER, Kannada | 25 % or less | 39 % | **Fail** |
 | Loose WER, Tamil | 25 % or less | 21 % | Pass |
 

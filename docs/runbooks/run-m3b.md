@@ -219,7 +219,7 @@ The run, from the repository root:
 
 What it showed:
 - **Speed and memory pass.** The mean real-time factor after the warm-up was 5.05 (at most 5.17), and peak RSS was 4228 MB.
-- **Kannada fails intelligibility.** Loose WER was 12 % for Hindi, 21 % for Tamil and 39 % for Kannada. One Kannada clip sent Groq's turbo Whisper into a repetition loop. A diagnostic pass with `whisper-large-v3` removed the loop but still gave 43 % on that clip, because both models heard two words run together.
+- **Kannada fails intelligibility.** Loose WER was 12.5 % for Hindi, 21 % for Tamil and 39 % for Kannada. One Kannada clip sent Groq's turbo Whisper into a repetition loop. A diagnostic pass with `whisper-large-v3` removed the loop but still gave 43 % on that clip, because both models heard two words run together.
 - **Kannada and Tamil clips have no silence at either edge**, unlike the Hindi and English clips, so speech may be cut short at the start and end.
 - **The first attempt failed on a dependency clash**, `cannot import name 'runtime_version' from 'google.protobuf'`. The tool now constrains sentencepiece below 0.2.1 (`cb13d53`).
 
