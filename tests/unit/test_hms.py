@@ -1,5 +1,6 @@
 """The mock HMS: routes, rules, seed loading and the serve command."""
 
+import re
 import sqlite3
 from datetime import datetime
 from pathlib import Path
@@ -146,7 +147,9 @@ def test_doctors_route() -> None:
 def test_hms_serve_help() -> None:
     result = CliRunner().invoke(app, ["hms", "serve", "--help"])
     assert result.exit_code == 0
-    assert "--seed" in result.output
+    plain = re.sub(r"\[[0-9;]*m", "", result.output)
+    assert "--seed" in plain
+    assert "--port" in plain
 
 
 def _appt(time: str, date: str = "2026-11-20") -> dict[str, str]:
