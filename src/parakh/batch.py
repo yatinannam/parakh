@@ -15,6 +15,7 @@ from parakh.judge.runner import JudgeRunner
 from parakh.report.compare import build_comparison, write_comparison
 from parakh.report.model import Report, load_report
 from parakh.scenario import Scenario, ScenarioError, load_scenario
+from parakh.thresholds import Thresholds
 from parakh.transport.ws import check_agent_url, check_local_agent_url
 from parakh.tts.cache import DEFAULT_CACHE_ROOT, TTSCache, build_scenario_audio
 from parakh.tts.engine import EdgeTTSEngine, TTSEngine
@@ -104,6 +105,7 @@ async def run_batch(
     real: bool = False,
     real_root: Path = REAL_ROOT,
     adapter: EndStateAdapter | None = None,
+    thresholds: Thresholds | None = None,
 ) -> tuple[list[tuple[Report, Path]], Path | None]:
     """Run every scenario under every preset, back to back, in scenario then preset order.
 
@@ -128,6 +130,7 @@ async def run_batch(
     real plays the recordings under real_root instead of synthesised caller turns.
     adapter goes to preflight and to every run_scenario call, so every run, resumed or
     not, starts from a freshly reset HMS; a run that ends hms_error does not stop the batch.
+    thresholds go to every run_scenario call.
     """
     from parakh import run as run_module  # late: run re-exports this module's names
 
@@ -165,6 +168,7 @@ async def run_batch(
             real=real,
             real_root=real_root,
             adapter=adapter,
+            thresholds=thresholds,
         )
         if on_done is not None:
             on_done(*single)
@@ -209,6 +213,7 @@ async def run_batch(
                     real=real,
                     real_root=real_root,
                     adapter=adapter,
+                    thresholds=thresholds,
                 )
             )
             if on_done is not None:

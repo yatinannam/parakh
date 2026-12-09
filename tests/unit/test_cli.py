@@ -844,12 +844,51 @@ def test_rescore_unknown_scenario_exits_2(tmp_path: Path) -> None:
     assert "nope" in result.output
 
 
+from parakh.cli_util import echo_summary  # noqa: E402
+
+
 def test_summary_prints_language_mismatch_warning(capsys: pytest.CaptureFixture[str]) -> None:
     from tests.unit.test_report import make_report
 
     report = make_report()
     report.warnings = ["agent language hi does not match scenario language kn-en", "other"]
-    cli._echo_summary(report, "ws://x", batched=False)
+    echo_summary(report, "ws://x", batched=False)
     out = capsys.readouterr().out
     assert "warning: agent language hi does not match scenario language kn-en" in out
     assert "other" not in out
+
+
+def test_summary_prints_task_warnings_and_thresholds(capsys: pytest.CaptureFixture[str]) -> None:
+    from parakh.report.model import TaskResult
+    from tests.unit.test_report import make_report
+
+    report = make_report()
+    report.warnings = [
+        "agent clock a does not match scenario clock b",
+        "agent does not report an HMS backend; its bookings may not reach the HMS",
+        "HMS reset failed: boom",
+        "noise",
+    ]
+    report.task_success = TaskResult(status="fail", diff=["missing x", "extra y"])
+    report.threshold_failures = ["latency p95 9 ms above 1 ms"]
+    echo_summary(report, "ws://x", batched=False)
+    out = capsys.readouterr().out
+    assert "warning: agent clock a does not match scenario clock b" in out
+    assert "warning: agent does not report an HMS backend" in out
+    assert "warning: HMS reset failed: boom" in out
+    assert "noise" not in out
+    assert "task: fail\ntask diff: missing x\n" in out
+    assert "extra y" not in out
+    assert "threshold: latency p95 9 ms above 1 ms" in out
+
+
+def test_summary_task_error_and_not_scored(capsys: pytest.CaptureFixture[str]) -> None:
+    from parakh.report.model import TaskResult
+    from tests.unit.test_report import make_report
+
+    report = make_report()
+    echo_summary(report, "ws://x", batched=False)
+    assert "task: not scored" in capsys.readouterr().out
+    report.task_success = TaskResult(status="error", reason="HMS state read failed: down")
+    echo_summary(report, "ws://x", batched=False)
+    assert "task: error (HMS state read failed: down)" in capsys.readouterr().out

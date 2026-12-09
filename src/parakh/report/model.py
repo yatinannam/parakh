@@ -133,6 +133,8 @@ class Report(_Strict):
     scenario_goal: str | None = None
     # True when the caller turns were the user's own recordings (D10): the judge skips it.
     real_audio: bool = False
+    # Messages from the threshold flags (D12); any of them makes the exit code 1.
+    threshold_failures: list[str] = []
 
 
 def write_report_json(report: Report, path: Path) -> None:

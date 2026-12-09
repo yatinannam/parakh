@@ -1466,3 +1466,15 @@ def test_hms_error_exits_2():
         update={"task_success": TaskResult(status="error", reason="x")}
     )
     assert exit_code(report) == 2
+
+
+def test_threshold_failure_exits_1():
+    report = _report("completed").model_copy(update={"threshold_failures": ["latency p95 9 ms"]})
+    assert exit_code(report) == 1
+
+
+def test_infra_beats_threshold():
+    report = _report("turn_timeout").model_copy(update={"threshold_failures": ["x"]})
+    assert exit_code(report) == 2
+    hms = _report("hms_error").model_copy(update={"threshold_failures": ["x"]})
+    assert exit_code(hms) == 2

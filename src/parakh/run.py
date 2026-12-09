@@ -24,6 +24,7 @@ from parakh.report.build import (
 from parakh.report.html import write_report_html
 from parakh.report.model import JudgeReport, Report, write_report_json
 from parakh.scenario import Scenario, load_scenario
+from parakh.thresholds import Thresholds, threshold_failures
 from parakh.transport.codec import ProtocolError
 from parakh.transport.ws import check_agent_url, check_local_agent_url, redact_url
 from parakh.tts.cache import DEFAULT_CACHE_ROOT, TTSCache, build_scenario_audio
@@ -35,16 +36,17 @@ __all__ = ["BATCH_GAP_S", "exit_code", "preflight", "run_batch", "run_scenario"]
 
 
 def exit_code(report: Report) -> int:
-    """0 completed, 1 agent hung up before the first turn, 2 anything else.
+    """0 completed, 1 agent hung up early or a threshold failed, 2 anything else.
 
-    Infrastructure failures are 2 whatever the status: unreliable timing, and a task
-    success that could not be scored because the HMS state could not be read.
+    Infrastructure failures are 2 whatever the status or thresholds: unreliable timing,
+    an HMS reset that failed, and a task success that could not be scored because the
+    HMS state could not be read.
     """
     task_error = report.task_success is not None and report.task_success.status == "error"
-    if report.timing_unreliable or task_error:
+    if report.timing_unreliable or task_error or report.status == "hms_error":
         return 2
     if report.status == "completed":
-        return 0
+        return 1 if report.threshold_failures else 0
     return 1 if report.status == "agent_hung_up_early" else 2
 
 
@@ -62,6 +64,7 @@ async def run_scenario(
     real: bool = False,
     real_root: Path = REAL_ROOT,
     adapter: EndStateAdapter | None = None,
+    thresholds: Thresholds | None = None,
 ) -> tuple[Report, Path]:
     """Run one scenario against an agent; always write report.json and report.html.
 
@@ -82,6 +85,8 @@ async def run_scenario(
     first), resets the HMS before the call; a failed reset ends the run as hms_error
     with no call. After the call, a scenario with expect gets task_success from the
     adapter's state (none when interrupted or hms_error).
+    thresholds, when given, put their failures in report.threshold_failures (every
+    report but an interrupted one); exit_code turns them into 1.
     """
     get_preset(preset)  # ValueError for an unknown preset
     if agent_rate not in SUPPORTED_RATES:
@@ -141,6 +146,9 @@ async def run_scenario(
         except (KeyboardInterrupt, asyncio.CancelledError):
             _write_interrupted(scenario, run_id, run_dir, agent_url, preset, line, real)
             raise
+    if thresholds is not None:
+        failures = threshold_failures(report, thresholds)
+        report = report.model_copy(update={"threshold_failures": failures})
     if judge is not None:
         try:
             report = report.model_copy(update={"judge": await _judged(report, judge)})

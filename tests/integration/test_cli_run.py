@@ -443,3 +443,20 @@ def test_real_run_missing_recording_exits_2(real_base: Path) -> None:
     assert result.exit_code == 2, result.output
     assert "turn-03.*" in result.output
     assert not runs.exists()
+
+
+def test_cli_threshold_exit_1(tmp_path: Path) -> None:
+    behaviour = FakeBehaviour(transcripts=["one", "two", "three", "four"])
+    with background_agent(behaviour) as url:
+        result, runs = _invoke(tmp_path, url, "--max-p95-ms", "1")
+    assert result.exit_code == 1, result.output
+    assert "threshold: latency p95" in result.output
+    report = json.loads((_only_run(runs) / "report.json").read_text(encoding="utf-8"))
+    assert report["threshold_failures"]
+
+
+def test_cli_rejects_percent_wer(tmp_path: Path) -> None:
+    result, runs = _invoke(tmp_path, "ws://127.0.0.1:9", "--max-loose-wer", "30")
+    assert result.exit_code == 2
+    assert "--max-loose-wer is a fraction, e.g. 0.30 for 30 %" in result.output
+    assert not runs.exists()

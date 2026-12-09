@@ -42,6 +42,8 @@ class CompareRow(_Strict):
     turns_total: int = 0
     # Mean of the judge's non-null scores when its status is ok. Advisory only.
     judge_mean: float | None = None
+    # The end-state check against the HMS; None when the run was not scored.
+    task_success: Literal["pass", "fail", "error"] | None = None
 
 
 class Comparison(_Strict):
@@ -88,6 +90,7 @@ def build_comparison(runs: list[tuple[Report, Path]], out_dir: Path) -> Comparis
                 ),
                 turns_total=len(report.turns),
                 judge_mean=None if report.judge is None else report.judge.mean,
+                task_success=None if report.task_success is None else report.task_success.status,
             )
         )
     rows.sort(key=lambda r: (r.scenario_id, _preset_rank(r.preset)))

@@ -185,3 +185,18 @@ def test_judge_mean_row(tmp_path: Path):
     assert "Judge mean (advisory)" in html
     assert "4.5" in html and "4.2" in html
     assert (out / "compare.json").read_text(encoding="utf-8").count("judge_mean") == 4
+
+
+def test_compare_has_task_row(tmp_path: Path):
+    from parakh.report.model import TaskResult
+
+    out = _out(tmp_path)
+    passed = make_report(preset="clean").model_copy(
+        update={"task_success": TaskResult(status="pass")}
+    )
+    bare = make_report(preset="phone")
+    comparison = build_comparison([(passed, out / "r1"), (bare, out / "r2")], out)
+    assert [r.task_success for r in comparison.rows] == ["pass", None]
+    html = write_comparison(comparison, out).read_text(encoding="utf-8")
+    assert "Task success" in html
+    assert ">pass<" in html and "not scored" in html

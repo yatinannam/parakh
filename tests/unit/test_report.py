@@ -15,6 +15,7 @@ from parakh.report.model import (
     LatencyStatsModel,
     Metrics,
     Report,
+    TaskResult,
     TurnDegradation,
     TurnReport,
     load_report,
@@ -542,3 +543,28 @@ def test_build_report_scores_in_scenario_language(tmp_path: Path):
 def test_html_renders_report_with_unknown_language():
     report = make_report().model_copy(update={"language": "xx"})
     assert "kal" in render_html(report)
+
+
+def test_html_shows_task_diff():
+    task = TaskResult(status="fail", diff=["missing <b>x</b>", "extra y"])
+    html = render_html(make_report().model_copy(update={"task_success": task}))
+    assert "Task success" in html
+    assert "fail" in html
+    assert "<li>missing &lt;b&gt;x&lt;/b&gt;</li>" in html
+    assert "<li>extra y</li>" in html
+    assert "not scored" in render_html(make_report())
+    failures = make_report().model_copy(update={"threshold_failures": ["latency p95 9 ms"]})
+    assert "latency p95 9 ms" in render_html(failures)
+
+
+def test_old_report_loads_without_new_fields(tmp_path: Path):
+    path = tmp_path / "dir with space" / "report.json"
+    path.parent.mkdir()
+    write_report_json(make_report(), path)
+    data = json.loads(path.read_text(encoding="utf-8"))
+    data.pop("threshold_failures", None)
+    data.pop("task_success", None)
+    path.write_text(json.dumps(data), encoding="utf-8")
+    loaded = load_report(path)
+    assert loaded.threshold_failures == []
+    assert loaded.task_success is None

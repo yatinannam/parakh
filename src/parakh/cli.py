@@ -4,7 +4,6 @@ import asyncio
 import wave
 from pathlib import Path
 from typing import Annotated
-from urllib.parse import urlsplit
 
 import aiohttp
 import numpy as np
@@ -27,7 +26,7 @@ from parakh.budget.estimate import (
     LLM_TOKENS_PER_REQUEST,
     estimate,
 )
-from parakh.cli_util import describe, fail, judge_detail
+from parakh.cli_util import describe, echo_summary, fail
 from parakh.console import configure_console
 from parakh.degrade.chain import degrade as degrade_clip
 from parakh.degrade.filters import peak_normalise
@@ -41,7 +40,7 @@ from parakh.judge.runner import JudgeRunner
 from parakh.report.model import Report
 from parakh.run import exit_code, run_batch
 from parakh.scenario import ScenarioError, load_scenario
-from parakh.transport.ws import redact_url
+from parakh.thresholds import Thresholds
 from parakh.tts.cache import DEFAULT_CACHE_ROOT, TTSCache, build_scenario_audio
 from parakh.tts.engine import EdgeTTSEngine, TTSEngine
 from parakh.tts.ffmpeg import FfmpegMissing
@@ -132,50 +131,10 @@ def tts_build(
     typer.echo(f"{total} clips ({built} built, {total - built} cached)")
 
 
-def _endpoint(url: str) -> str:
-    """host:port of a ws URL, using the scheme default port when it has none."""
-    try:
-        parts = urlsplit(url)
-        port = parts.port
-    except ValueError:
-        return redact_url(url)
-    if parts.hostname is None:
-        return redact_url(url)
-    port = port or (443 if parts.scheme == "wss" else 80)
-    return f"{parts.hostname}:{port}"
-
-
-def _pct(value: float | None) -> str:
-    return "n/a" if value is None else f"{value * 100:.1f}%"
-
-
-def _ms(value: float | None) -> str:
-    return "n/a" if value is None else f"{value:.0f}"
-
-
 def _echo_comparison(batch_dirs: list[Path]) -> None:
     """Show where a stopped batch left its comparison page, if one was written."""
     if batch_dirs and (batch_dirs[0] / "compare.html").is_file():
         typer.echo(f"comparison: {batch_dirs[0] / 'compare.html'}", err=True)
-
-
-def _echo_summary(result: Report, agent: str, *, batched: bool) -> None:
-    """Print one run's summary; called as each run finishes."""
-    latency = result.metrics.latency
-    if batched:
-        typer.echo(f"{result.scenario_id} / {result.preset}")
-    typer.echo(f"status: {result.status}")
-    if result.status == "agent_unreachable":
-        typer.echo(f"could not connect to {_endpoint(agent)}")
-    typer.echo(f"latency p50/p95: {_ms(latency.p50_ms)} / {_ms(latency.p95_ms)} ms")
-    typer.echo(f"loose WER: {_pct(result.metrics.loose_wer)}")
-    if result.timing_unreliable:
-        typer.echo("timing unreliable: the caller could not keep its 20 ms pace")
-    for warning in result.warnings:
-        if warning.startswith("agent language"):
-            typer.echo(f"warning: {warning}")
-    if result.judge is not None:
-        typer.echo(f"judge: {judge_detail(result.judge)}")
 
 
 @app.command()
@@ -206,18 +165,33 @@ def run(
     hms: Annotated[
         str | None, typer.Option(help="Mock HMS URL: reset before each run, score task success.")
     ] = None,
+    max_p95_ms: Annotated[
+        float | None, typer.Option(help="Exit 1 when a run's latency p95 is above this (ms).")
+    ] = None,
+    max_loose_wer: Annotated[
+        float | None,
+        typer.Option(help="Exit 1 when a run's loose WER is above this fraction, e.g. 0.30."),
+    ] = None,
+    require_task_success: Annotated[
+        bool, typer.Option(help="Exit 1 when a run's task is not scored or fails (needs --hms).")
+    ] = False,
 ) -> None:
     """Run scenarios against an agent and write report.json and report.html per run.
 
     More than one run (several scenarios or presets) also writes compare.html. The judge
     is advisory: it never changes a run's status or the exit code. --real plays recordings
     that never leave this machine: the agent must be on 127.0.0.1, localhost or ::1 and
-    report a local STT model, and the judge is skipped.
+    report a local STT model, and the judge is skipped. The threshold options exit 1
+    when a run breaks them; a metric the run lacks breaks its threshold too.
     """
+    if max_p95_ms is not None and max_p95_ms <= 0:
+        raise fail("--max-p95-ms must be greater than 0")
+    if max_loose_wer is not None and not 0 <= max_loose_wer <= 1:
+        raise fail("--max-loose-wer is a fraction, e.g. 0.30 for 30 %")
     batch_dirs: list[Path] = []
 
     def on_done(result: Report, _run_dir: Path) -> None:
-        _echo_summary(result, agent, batched=len(batch_dirs) > 0)
+        echo_summary(result, agent, batched=len(batch_dirs) > 0)
 
     try:
         presets = expand_presets(preset or ["clean"])
@@ -242,6 +216,7 @@ def run(
                 judge=make_judge() if judge and not real else None,
                 real=real,
                 adapter=MockHmsAdapter(hms) if hms else None,
+                thresholds=Thresholds(max_p95_ms, max_loose_wer, require_task_success),
             )
         )
     except KeyboardInterrupt:

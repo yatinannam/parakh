@@ -74,6 +74,33 @@ audio { width: 100%; margin: 0.25rem 0 1rem; }
 <tr><th>Peak CPU</th><td>{{ "%.0f"|format(r.cpu_max_percent) }}%</td></tr>
 </table>
 
+<h2>Task success</h2>
+{% if r.task_success %}
+<table>
+<tr><th>Status</th><td>{{ r.task_success.status }}</td></tr>
+{% if r.task_success.reason %}
+<tr><th>Reason</th><td>{{ r.task_success.reason }}</td></tr>
+{% endif %}
+</table>
+{% if r.task_success.diff %}
+<ul>
+{% for line in r.task_success.diff %}
+<li>{{ line }}</li>
+{% endfor %}
+</ul>
+{% endif %}
+{% else %}
+<p class="muted">not scored</p>
+{% endif %}
+{% if r.threshold_failures %}
+<h2>Threshold failures</h2>
+<ul>
+{% for line in r.threshold_failures %}
+<li>{{ line }}</li>
+{% endfor %}
+</ul>
+{% endif %}
+
 {% if r.judge %}
 {% set j = r.judge %}
 <h2>Judge (advisory)</h2>
