@@ -63,3 +63,15 @@ def test_no_audio_uploaded():
                 assert not path.endswith((".wav", ".mp3"))
                 assert path not in ("**", "runs/e2e/**", "runs/**")
                 assert path.endswith((".html", ".json", ".log"))
+
+
+def test_steps_after_secret_check_are_gated():
+    steps = _job()["steps"]
+    start = next(i for i, s in enumerate(steps) if s.get("id") == "secret")
+    for step in steps[start + 1 :]:
+        cond = str(step.get("if", ""))
+        assert ".outputs.go" in cond or "always()" in cond, step["name"]
+    for step in steps:
+        uses = str(step.get("uses", ""))
+        if "upload-artifact" in uses or "cache/save" in uses:
+            assert "always()" in step["if"]

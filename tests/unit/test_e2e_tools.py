@@ -8,6 +8,7 @@ from parakh.report.model import TaskResult, write_report_json
 from tests.unit.test_report import make_report
 from tools.e2e_budget import main as budget_main
 from tools.e2e_check import main as check_main
+from tools.e2e_tts_probe import main as probe_main
 
 SMOKE = [
     "scenarios/hinglish/clinic-book-hinglish-01.yaml",
@@ -125,3 +126,25 @@ def test_check_fails_on_wrong_count(tmp_path):
 def test_check_fails_on_memory_backend(tmp_path):
     _four(tmp_path, backend="memory")
     assert check_main([str(tmp_path), "--expect-runs", "4"]) == 1
+
+
+class _Engine:
+    name = "fake"
+    version = "0"
+
+    def __init__(self, result: bytes | Exception):
+        self.result = result
+
+    async def synthesize(self, text: str, voice: str, rate: str, pitch: str) -> bytes:
+        assert text == "ping"
+        if isinstance(self.result, Exception):
+            raise self.result
+        return self.result
+
+
+def test_tts_probe_exit_codes(capsys):
+    assert probe_main([], engine=_Engine(b"audio")) == 0
+    assert probe_main([], engine=_Engine(b"")) == 2
+    assert "no audio" in capsys.readouterr().err
+    assert probe_main([], engine=_Engine(OSError("blocked"))) == 2
+    assert "OSError" in capsys.readouterr().err

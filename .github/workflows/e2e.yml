@@ -88,9 +88,22 @@ jobs:
             echo "go=false" >> "$GITHUB_OUTPUT"
           fi
 
+      - name: Probe edge-tts live
+        id: probe
+        if: steps.tts.outputs.go == 'true'
+        shell: bash
+        run: |
+          # The cache hides a blocked edge-tts from tts build, but the agent speaks through it.
+          if uv run python -m tools.e2e_tts_probe; then
+            echo "go=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "skipped_infra: edge-tts unreachable" >> "$GITHUB_STEP_SUMMARY"
+            echo "go=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Start the HMS and the agent
         id: services
-        if: steps.tts.outputs.go == 'true'
+        if: steps.probe.outputs.go == 'true'
         shell: bash
         env:
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
