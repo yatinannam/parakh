@@ -13,6 +13,7 @@ from parakh.report.compare import build_comparison, write_comparison
 from parakh.report.html import write_report_html
 from parakh.report.model import JudgeReport, Report, load_report, write_report_json
 from parakh.report.rescore import rescore_report
+from parakh.report.summary import SummaryError, collect_reports, summarize, write_summary
 from parakh.scenario import ScenarioError, load_scenario
 from parakh.tts.recordings import (
     REAL_ROOT,
@@ -193,6 +194,20 @@ def recordings_status(
         raise typer.Exit(2)
 
 
+def summary(
+    paths: Annotated[list[Path], typer.Argument(help="Run directories or any parent of them.")],
+    out: Annotated[Path, typer.Option(help="Where summary.md and summary.json go.")],
+) -> None:
+    """Aggregate finished runs by setup, language and preset into summary.md and summary.json."""
+    try:
+        reports = collect_reports(paths)
+    except SummaryError as exc:
+        raise fail(str(exc)) from exc
+    if not reports:
+        raise fail("no report.json under " + ", ".join(str(p) for p in paths))
+    typer.echo(str(write_summary(summarize(reports), out)))
+
+
 def register(app: typer.Typer) -> None:
     recordings_app = typer.Typer(
         help="Your real recordings of the caller turns.", no_args_is_help=True
@@ -203,3 +218,4 @@ def register(app: typer.Typer) -> None:
     app.command()(report)
     app.command()(judge)
     app.command()(rescore)
+    app.command()(summary)
