@@ -23,7 +23,9 @@ RUN_PARAKH = re.compile(
 def _doc_files() -> list[Path]:
     files = [ROOT / "README.md", ROOT / "CONTRIBUTING.md", ROOT / "scenarios" / "README.md"]
     files += sorted((ROOT / "docs").rglob("*.md"))
-    return [f for f in files if f.exists()]
+    missing = [f.relative_to(ROOT).as_posix() for f in files if not f.exists()]
+    assert not missing, f"required docs missing: {missing}"
+    return files
 
 
 def test_version_matches_pyproject() -> None:
@@ -38,6 +40,7 @@ def test_readme_commands_exist() -> None:
     commands = group.commands
     problems: list[str] = []
     in_fence = False
+    checked = 0
     text = (ROOT / "README.md").read_text(encoding="utf-8")
     for line in text.splitlines():
         if FENCE.match(line):
@@ -49,6 +52,7 @@ def test_readme_commands_exist() -> None:
             word, sub = m.group(1), m.group(2)
             if word.startswith("-"):
                 continue
+            checked += 1
             cmd = commands.get(word)
             if cmd is None:
                 problems.append(f"unknown command: parakh {word} ({line.strip()})")
@@ -59,6 +63,7 @@ def test_readme_commands_exist() -> None:
                 and sub not in cmd.commands
             ):
                 problems.append(f"unknown subcommand: parakh {word} {sub} ({line.strip()})")
+    assert checked >= 1, "no `uv run parakh <command>` found in README fenced blocks"
     assert not problems, "\n".join(problems)
 
 
