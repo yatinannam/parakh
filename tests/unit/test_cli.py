@@ -30,7 +30,7 @@ def test_version_prints_package_version():
     result = CliRunner().invoke(app, ["version"])
     assert result.exit_code == 0
     assert result.stdout.strip() == f"parakh {__version__}"
-    assert __version__ == "0.0.1"
+    assert __version__ == "0.1.0"
 
 
 def test_budget_notes_rpm_not_estimated():

@@ -1,6 +1,6 @@
 [project]
 name = "parakh"
-version = "0.0.1"
+version = "0.1.0"
 description = "Test voice agents on Indian speech: Hinglish code-mixing, phone-quality audio and interruptions."
 readme = "README.md"
 requires-python = ">=3.11,<3.12"
