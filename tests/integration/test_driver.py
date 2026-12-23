@@ -26,6 +26,10 @@ pytestmark = pytest.mark.integration
 
 TOL_MS = 60 if os.environ.get("CI") else 20
 CLIP_MS = 400
+# The fake agent acts at most 500 ms into a wait and shares the driver's event loop, so a
+# frozen CI runner delays both while the timeout clock runs on. Tests that are not about
+# the timeout leave it far away, or a 1 s freeze would end their call as turn_timeout.
+RESPONSE_TIMEOUT_S = 10.0
 IST = timezone(timedelta(hours=5, minutes=30))
 
 
@@ -60,6 +64,7 @@ def _scenario(
     call_timeout_s: float,
     max_turns: int = 12,
     barge_in: dict[int, int] | None = None,
+    response_timeout_s: float = RESPONSE_TIMEOUT_S,
 ) -> Scenario:
     barge_in = barge_in or {}
     return Scenario(
@@ -78,7 +83,11 @@ def _scenario(
             )
             for i in range(n_turns)
         ],
-        limits=Limits(response_timeout_s=1.5, call_timeout_s=call_timeout_s, max_turns=max_turns),
+        limits=Limits(
+            response_timeout_s=response_timeout_s,
+            call_timeout_s=call_timeout_s,
+            max_turns=max_turns,
+        ),
     )
 
 
@@ -93,10 +102,13 @@ async def _call(
     agent_rate: int = 16000,
     preset: str = "clean",
     barge_in: dict[int, int] | None = None,
+    response_timeout_s: float = RESPONSE_TIMEOUT_S,
 ) -> tuple[CallResult, list[dict[str, Any]]]:
     base = tmp_path / "dir with space"
     clips = _write_clips(base / "clips", turns)
-    scenario = _scenario(turns, agent_speaks_first, call_timeout_s, max_turns, barge_in)
+    scenario = _scenario(
+        turns, agent_speaks_first, call_timeout_s, max_turns, barge_in, response_timeout_s
+    )
     line = await _line(base, clips, scenario, preset, agent_rate)
     async with fake_agent(behaviour) as url:
         result = await run_call(url, scenario, line, base / "run")
@@ -143,7 +155,9 @@ async def test_transcripts_and_agent_info_recorded(tmp_path: Path) -> None:
 
 
 async def test_turn_timeout(tmp_path: Path) -> None:
-    result, events = await _call(tmp_path, FakeBehaviour(silent_after_turn=0), turns=2)
+    result, events = await _call(
+        tmp_path, FakeBehaviour(silent_after_turn=0), turns=2, response_timeout_s=1.5
+    )
     assert result.status == "turn_timeout"
     assert result.turns_started == 1
     assert (result.run_dir / "caller.wav").is_file()
@@ -319,7 +333,9 @@ async def test_agent_streaming_silence_between_replies_completes(
 async def test_agent_streaming_silence_still_times_out(tmp_path: Path) -> None:
     # Silent frames in WAIT_AGENT must not count as the reply starting.
     behaviour = FakeBehaviour(stream_silence=True, silent_after_turn=0)
-    result, events = await _call(tmp_path, behaviour, turns=2, call_timeout_s=8.0)
+    result, events = await _call(
+        tmp_path, behaviour, turns=2, call_timeout_s=8.0, response_timeout_s=1.5
+    )
     assert result.status == "turn_timeout"
     assert result.turns_started == 1
     turn_end = _kinds(events, "caller_turn_end")[0]["t_ms"]
