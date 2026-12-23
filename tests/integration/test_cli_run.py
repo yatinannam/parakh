@@ -292,8 +292,11 @@ async def test_barge_in_run_scores_stop_latency(tmp_path: Path) -> None:
     base.mkdir()
     scenario = base / "s.yaml"
     scenario.write_text(BARGE_SCENARIO, encoding="utf-8")
+    # A burst reply is already queued for playback, so the interruption is the only thing
+    # that stops it. A paced reply would also stop sending at the same instant, and which
+    # of the two signals came first (via, EC-37) would depend on a few ms of scheduling.
     behaviour = FakeBehaviour(
-        burst=False,
+        burst=True,
         reply_ms=3000,
         yield_after_ms=300,
         send_interruption=True,
