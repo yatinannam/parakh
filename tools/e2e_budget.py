@@ -24,8 +24,10 @@ from parakh.scenario.model import load_scenario
 GROQ_CHAT_URL = "https://api.groq.com/openai/v1/chat/completions"
 CONFIG = Path("agents/clinic_agent/config.yaml")
 HEADER = "x-ratelimit-remaining-requests"
-# Headroom over the estimate: the agent's VAD can split a turn into more LLM requests.
-SAFETY_FACTOR = 3
+# No extra headroom. The estimate already overcounts (3 requests per caller turn; the M5 runs
+# measured 204 requests over 36 runs), and 3 times the smoke plan's 52 would be 156, more than
+# the 100 requests a day Groq allows, so the job could never run.
+SAFETY_FACTOR = 1
 
 
 def _model() -> str:

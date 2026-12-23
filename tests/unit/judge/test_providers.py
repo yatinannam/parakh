@@ -16,7 +16,7 @@ def test_config_loads_and_ships_in_wheel() -> None:
     cfg = load_config()
     assert cfg.prompt_version == "judge-v1"
     assert [p.name for p in cfg.providers] == ["groq", "gemini"]
-    assert cfg.providers[0].rpd == 1000 and cfg.providers[1].rpd == 20
+    assert cfg.providers[0].rpd == 100 and cfg.providers[1].rpd == 20
 
 
 def test_groq_request_shape() -> None:

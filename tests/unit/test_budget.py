@@ -1,6 +1,7 @@
 from pathlib import Path
 
-from parakh.budget.estimate import estimate
+from parakh.budget.estimate import GROQ_LLM_ASSUMED, GROQ_STT_LIMITS, estimate
+from parakh.judge.providers import load_config
 from parakh.scenario import load_scenario
 
 EXAMPLE = Path(__file__).parents[2] / "scenarios" / "hinglish" / "clinic-book-hinglish-01.yaml"
@@ -18,7 +19,7 @@ def test_budget_over_limit():
     est = estimate([load_scenario(EXAMPLE)] * 600)
     assert est.within_limits is False
     assert any("rpd" in note for note in est.notes)
-    assert "rpd: 7200 STT calls > 2000" in est.notes
+    assert "rpd: 7200 STT calls > 100" in est.notes
 
 
 def test_budget_uses_clip_seconds_when_given():
@@ -71,3 +72,10 @@ def test_estimate_counts_judge_tokens():
     assert estimate([load_scenario(EXAMPLE)], judge=False).judge_tokens == 0
     big = estimate([load_scenario(EXAMPLE)] * 200)
     assert any("judge tokens" in note for note in big.notes)
+
+
+def test_groq_limits_match_headers_2026_12_23():
+    assert GROQ_STT_LIMITS == {"rpm": 10, "rpd": 100, "audio_s_per_hour": 1800}
+    assert GROQ_LLM_ASSUMED == {"rpm": 10, "rpd": 100, "tpd": 200_000}
+    groq = load_config().providers[0]
+    assert (groq.rpm, groq.rpd) == (10, 100)

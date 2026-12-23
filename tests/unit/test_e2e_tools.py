@@ -4,8 +4,11 @@ from pathlib import Path
 import httpx
 import pytest
 
+from parakh.budget.estimate import GROQ_LLM_ASSUMED, estimate
 from parakh.report.model import TaskResult, load_report, write_report_json
+from parakh.scenario import load_scenario
 from tests.unit.test_report import make_report
+from tools.e2e_budget import SAFETY_FACTOR
 from tools.e2e_budget import main as budget_main
 from tools.e2e_check import main as check_main
 from tools.e2e_tts_probe import main as probe_main
@@ -49,6 +52,12 @@ def test_budget_go_and_skip(monkeypatch, repo_cwd, capsys):
     assert body["model"] == "openai/gpt-oss-20b"
     assert _go("10") == 3
     assert "remaining 10, needed " in capsys.readouterr().out
+
+
+def test_smoke_plan_fits_daily_limit(repo_cwd):
+    scenarios = [load_scenario(Path(p)) for p in SMOKE]
+    needed = SAFETY_FACTOR * estimate(scenarios, presets=2, judge=False).llm_calls
+    assert needed <= GROQ_LLM_ASSUMED["rpd"]
 
 
 def test_budget_missing_header_is_error(monkeypatch, repo_cwd):

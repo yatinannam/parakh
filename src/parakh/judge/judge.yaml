@@ -4,8 +4,8 @@ providers:
     model: openai/gpt-oss-120b
     key_env: GROQ_API_KEY
     url: https://api.groq.com/openai/v1/chat/completions
-    rpm: 30
-    rpd: 1000
+    rpm: 10
+    rpd: 100
     tpm: 8000
     tpd: 200000
     params: { temperature: 0, seed: 0, reasoning_effort: low, max_completion_tokens: 2048,

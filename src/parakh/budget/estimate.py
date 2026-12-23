@@ -5,9 +5,10 @@ from dataclasses import dataclass, field
 from parakh.judge.providers import load_config
 from parakh.scenario import Scenario
 
-GROQ_STT_LIMITS = {"rpm": 20, "rpd": 2000, "audio_s_per_hour": 7200}
-# Assumed, not read from Groq: check the console for the real limits.
-GROQ_LLM_ASSUMED = {"rpm": 30, "rpd": 1000, "tpd": 200_000}
+# Read from Groq's response headers and rate-limits page on 2026-12-23 (free tier).
+# The request buckets refill continuously, one request every 14m24s.
+GROQ_STT_LIMITS = {"rpm": 10, "rpd": 100, "audio_s_per_hour": 1800}
+GROQ_LLM_ASSUMED = {"rpm": 10, "rpd": 100, "tpd": 200_000}
 # Measured on the clinic agent (openai/gpt-oss-20b) in the M3a clean runs: 88,430 tokens
 # over 109 LLM requests, 811 per request, rounded up to the next 100.
 LLM_TOKENS_PER_REQUEST = 900
@@ -67,9 +68,9 @@ def estimate(
     if stt > GROQ_STT_LIMITS["rpd"]:
         notes.append(f"rpd: {stt} STT calls > {GROQ_STT_LIMITS['rpd']}")
     if llm > GROQ_LLM_ASSUMED["rpd"]:
-        notes.append(f"rpd: {llm} LLM calls > {GROQ_LLM_ASSUMED['rpd']} (assumed limit)")
+        notes.append(f"rpd: {llm} LLM calls > {GROQ_LLM_ASSUMED['rpd']}")
     if tokens > GROQ_LLM_ASSUMED["tpd"]:
-        notes.append(f"tpd: {tokens} LLM tokens > {GROQ_LLM_ASSUMED['tpd']} (assumed limit)")
+        notes.append(f"tpd: {tokens} LLM tokens > {GROQ_LLM_ASSUMED['tpd']}")
     if judge_calls > judge_rpd():
         notes.append(f"rpd: {judge_calls} judge calls > {judge_rpd()} (judge.yaml limit)")
     judge_tokens = judge_calls * JUDGE_TOKENS_PER_CALL
