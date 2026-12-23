@@ -69,7 +69,8 @@ def build_command(
         "--no-default-browser-check",
         f"--user-data-dir={profile_dir}",
         f"--window-size={width},{height}",
-        f"--screenshot={out}",
+        # Edge ignores a relative path: it exits 0 and writes no file.
+        f"--screenshot={out.resolve()}",
         html.resolve().as_uri(),
     ]
 

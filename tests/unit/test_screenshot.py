@@ -33,6 +33,16 @@ def test_command_uses_own_profile(tmp_path: Path) -> None:
     assert "%20" in cmd[-1]
 
 
+def test_output_path_is_absolute(tmp_path: Path) -> None:
+    page = _page(tmp_path)
+    cmd = screenshot.build_command(
+        Path("msedge.exe"), page, Path("shots/out.png"), 1280, 900, tmp_path / "prof"
+    )
+    shot = Path(next(a for a in cmd if a.startswith("--screenshot=")).split("=", 1)[1])
+    assert shot.is_absolute()
+    assert shot.name == "out.png"
+
+
 def test_contains_local_path_forms() -> None:
     home = Path.home()
     assert screenshot.contains_local_path(str(home).upper(), home)
