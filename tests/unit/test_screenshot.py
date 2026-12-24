@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import subprocess
 import tempfile
 from pathlib import Path
@@ -143,8 +144,11 @@ def test_success_reports_size(
 
 
 def test_contains_local_path_doubled_backslashes() -> None:
-    home = Path("C:\\Users\\some user")
-    assert screenshot.contains_local_path('"C:\\\\Users\\\\some user\\\\x.wav"', home)
+    # Absolute on both systems; on Linux the backslash is part of the directory name.
+    home = Path(Path.cwd().anchor) / "Users\\some user"
+    as_json = json.dumps({"audio": str(home / "x.wav")})
+    assert str(home) not in as_json
+    assert screenshot.contains_local_path(as_json, home)
 
 
 def test_contains_local_path_uri_of_home_with_a_space() -> None:
