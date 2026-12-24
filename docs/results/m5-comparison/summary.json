@@ -1,0 +1,551 @@
+{
+  "schema_version": 1,
+  "created_at": "2026-12-24T17:54:15+00:00",
+  "setups": [
+    "local:faster-whisper-small / openai/gpt-oss-20b",
+    "whisper-large-v3-turbo / openai/gpt-oss-20b"
+  ],
+  "cells": [
+    {
+      "setup": "local:faster-whisper-small / openai/gpt-oss-20b",
+      "language": "hi-en",
+      "preset": "clean",
+      "runs": 4,
+      "completed": 4,
+      "statuses": {
+        "completed": 4
+      },
+      "loose_wer_mean": 0.3205026455026455,
+      "latency_n": 16,
+      "latency_p50_ms": 4541.448000000002,
+      "latency_p95_ms": 7744.12675,
+      "stop_p50_ms": 337.71800000000076,
+      "task_pass": 0,
+      "task_scored": 4,
+      "judge_mean": 2.3375,
+      "script_unsupported_turns": 0
+    },
+    {
+      "setup": "local:faster-whisper-small / openai/gpt-oss-20b",
+      "language": "hi-en",
+      "preset": "phone",
+      "runs": 4,
+      "completed": 4,
+      "statuses": {
+        "completed": 4
+      },
+      "loose_wer_mean": 0.37857142857142856,
+      "latency_n": 16,
+      "latency_p50_ms": 5398.3994999999995,
+      "latency_p95_ms": 9061.36775,
+      "stop_p50_ms": 392.71500000000015,
+      "task_pass": 0,
+      "task_scored": 4,
+      "judge_mean": 2.925,
+      "script_unsupported_turns": 0
+    },
+    {
+      "setup": "local:faster-whisper-small / openai/gpt-oss-20b",
+      "language": "hi-en",
+      "preset": "phone_noisy",
+      "runs": 4,
+      "completed": 1,
+      "statuses": {
+        "completed": 1,
+        "turn_timeout": 3
+      },
+      "loose_wer_mean": 0.6666666666666666,
+      "latency_n": 6,
+      "latency_p50_ms": 7267.245500000004,
+      "latency_p95_ms": 8837.386749999998,
+      "stop_p50_ms": null,
+      "task_pass": 0,
+      "task_scored": 4,
+      "judge_mean": 2.25,
+      "script_unsupported_turns": 0
+    },
+    {
+      "setup": "local:faster-whisper-small / openai/gpt-oss-20b",
+      "language": "hi-en",
+      "preset": "phone_lossy",
+      "runs": 4,
+      "completed": 4,
+      "statuses": {
+        "completed": 4
+      },
+      "loose_wer_mean": 0.4242063492063492,
+      "latency_n": 16,
+      "latency_p50_ms": 5848.6785,
+      "latency_p95_ms": 8204.672,
+      "stop_p50_ms": 389.1750000000011,
+      "task_pass": 0,
+      "task_scored": 4,
+      "judge_mean": 2.725,
+      "script_unsupported_turns": 0
+    },
+    {
+      "setup": "local:faster-whisper-small / openai/gpt-oss-20b",
+      "language": "hi-en",
+      "preset": "bad_line",
+      "runs": 4,
+      "completed": 3,
+      "statuses": {
+        "completed": 3,
+        "turn_timeout": 1
+      },
+      "loose_wer_mean": 0.9950617283950617,
+      "latency_n": 14,
+      "latency_p50_ms": 5234.788000000001,
+      "latency_p95_ms": 7547.94405,
+      "stop_p50_ms": 260.1810000000005,
+      "task_pass": 0,
+      "task_scored": 4,
+      "judge_mean": 2.375,
+      "script_unsupported_turns": 0
+    },
+    {
+      "setup": "local:faster-whisper-small / openai/gpt-oss-20b",
+      "language": "kn-en",
+      "preset": "clean",
+      "runs": 1,
+      "completed": 1,
+      "statuses": {
+        "completed": 1
+      },
+      "loose_wer_mean": 1.4,
+      "latency_n": 4,
+      "latency_p50_ms": 5573.339,
+      "latency_p95_ms": 7280.978949999998,
+      "stop_p50_ms": null,
+      "task_pass": 0,
+      "task_scored": 1,
+      "judge_mean": 1.75,
+      "script_unsupported_turns": 0
+    },
+    {
+      "setup": "local:faster-whisper-small / openai/gpt-oss-20b",
+      "language": "kn-en",
+      "preset": "phone",
+      "runs": 1,
+      "completed": 1,
+      "statuses": {
+        "completed": 1
+      },
+      "loose_wer_mean": 1.0,
+      "latency_n": 4,
+      "latency_p50_ms": 7975.201499999999,
+      "latency_p95_ms": 9321.0324,
+      "stop_p50_ms": null,
+      "task_pass": 0,
+      "task_scored": 1,
+      "judge_mean": 2.25,
+      "script_unsupported_turns": 0
+    },
+    {
+      "setup": "local:faster-whisper-small / openai/gpt-oss-20b",
+      "language": "kn-en",
+      "preset": "phone_noisy",
+      "runs": 1,
+      "completed": 0,
+      "statuses": {
+        "turn_timeout": 1
+      },
+      "loose_wer_mean": null,
+      "latency_n": 0,
+      "latency_p50_ms": null,
+      "latency_p95_ms": null,
+      "stop_p50_ms": null,
+      "task_pass": 0,
+      "task_scored": 1,
+      "judge_mean": null,
+      "script_unsupported_turns": 0
+    },
+    {
+      "setup": "local:faster-whisper-small / openai/gpt-oss-20b",
+      "language": "kn-en",
+      "preset": "phone_lossy",
+      "runs": 1,
+      "completed": 1,
+      "statuses": {
+        "completed": 1
+      },
+      "loose_wer_mean": 0.85,
+      "latency_n": 4,
+      "latency_p50_ms": 6541.810000000001,
+      "latency_p95_ms": 8497.739549999998,
+      "stop_p50_ms": null,
+      "task_pass": 0,
+      "task_scored": 1,
+      "judge_mean": 1.75,
+      "script_unsupported_turns": 0
+    },
+    {
+      "setup": "local:faster-whisper-small / openai/gpt-oss-20b",
+      "language": "ta-en",
+      "preset": "clean",
+      "runs": 1,
+      "completed": 1,
+      "statuses": {
+        "completed": 1
+      },
+      "loose_wer_mean": 0.7222222222222222,
+      "latency_n": 4,
+      "latency_p50_ms": 6205.769,
+      "latency_p95_ms": 7378.825099999999,
+      "stop_p50_ms": null,
+      "task_pass": 0,
+      "task_scored": 1,
+      "judge_mean": 3.0,
+      "script_unsupported_turns": 0
+    },
+    {
+      "setup": "local:faster-whisper-small / openai/gpt-oss-20b",
+      "language": "ta-en",
+      "preset": "phone",
+      "runs": 1,
+      "completed": 0,
+      "statuses": {
+        "turn_timeout": 1
+      },
+      "loose_wer_mean": null,
+      "latency_n": 1,
+      "latency_p50_ms": 6056.2119999999995,
+      "latency_p95_ms": 6056.2119999999995,
+      "stop_p50_ms": null,
+      "task_pass": 0,
+      "task_scored": 1,
+      "judge_mean": 2.5,
+      "script_unsupported_turns": 0
+    },
+    {
+      "setup": "local:faster-whisper-small / openai/gpt-oss-20b",
+      "language": "ta-en",
+      "preset": "phone_noisy",
+      "runs": 1,
+      "completed": 0,
+      "statuses": {
+        "turn_timeout": 1
+      },
+      "loose_wer_mean": null,
+      "latency_n": 0,
+      "latency_p50_ms": null,
+      "latency_p95_ms": null,
+      "stop_p50_ms": null,
+      "task_pass": 0,
+      "task_scored": 1,
+      "judge_mean": null,
+      "script_unsupported_turns": 0
+    },
+    {
+      "setup": "local:faster-whisper-small / openai/gpt-oss-20b",
+      "language": "ta-en",
+      "preset": "phone_lossy",
+      "runs": 1,
+      "completed": 1,
+      "statuses": {
+        "completed": 1
+      },
+      "loose_wer_mean": 0.7777777777777778,
+      "latency_n": 4,
+      "latency_p50_ms": 3913.473000000002,
+      "latency_p95_ms": 7438.553799999998,
+      "stop_p50_ms": null,
+      "task_pass": 0,
+      "task_scored": 1,
+      "judge_mean": 2.0,
+      "script_unsupported_turns": 0
+    },
+    {
+      "setup": "whisper-large-v3-turbo / openai/gpt-oss-20b",
+      "language": "hi-en",
+      "preset": "clean",
+      "runs": 4,
+      "completed": 4,
+      "statuses": {
+        "completed": 4
+      },
+      "loose_wer_mean": 0.024735449735449735,
+      "latency_n": 16,
+      "latency_p50_ms": 3798.5899999999992,
+      "latency_p95_ms": 6218.715500000003,
+      "stop_p50_ms": 109.77599999999984,
+      "task_pass": 0,
+      "task_scored": 4,
+      "judge_mean": 3.425,
+      "script_unsupported_turns": 0
+    },
+    {
+      "setup": "whisper-large-v3-turbo / openai/gpt-oss-20b",
+      "language": "hi-en",
+      "preset": "phone",
+      "runs": 4,
+      "completed": 3,
+      "statuses": {
+        "completed": 3,
+        "turn_timeout": 1
+      },
+      "loose_wer_mean": 0.0691358024691358,
+      "latency_n": 12,
+      "latency_p50_ms": 3094.375500000002,
+      "latency_p95_ms": 5893.7626500000015,
+      "stop_p50_ms": 397.79199999999946,
+      "task_pass": 0,
+      "task_scored": 4,
+      "judge_mean": 2.6666666666666665,
+      "script_unsupported_turns": 0
+    },
+    {
+      "setup": "whisper-large-v3-turbo / openai/gpt-oss-20b",
+      "language": "hi-en",
+      "preset": "phone_noisy",
+      "runs": 4,
+      "completed": 2,
+      "statuses": {
+        "completed": 2,
+        "turn_timeout": 2
+      },
+      "loose_wer_mean": 0.9052910052910053,
+      "latency_n": 8,
+      "latency_p50_ms": 3480.355999999998,
+      "latency_p95_ms": 8147.003249999997,
+      "stop_p50_ms": null,
+      "task_pass": 1,
+      "task_scored": 4,
+      "judge_mean": 3.75,
+      "script_unsupported_turns": 0
+    },
+    {
+      "setup": "whisper-large-v3-turbo / openai/gpt-oss-20b",
+      "language": "hi-en",
+      "preset": "phone_lossy",
+      "runs": 4,
+      "completed": 3,
+      "statuses": {
+        "completed": 3,
+        "turn_timeout": 1
+      },
+      "loose_wer_mean": 0.17037037037037037,
+      "latency_n": 12,
+      "latency_p50_ms": 2929.4134999999987,
+      "latency_p95_ms": 5312.71565,
+      "stop_p50_ms": 390.84100000000035,
+      "task_pass": 0,
+      "task_scored": 4,
+      "judge_mean": 3.2,
+      "script_unsupported_turns": 0
+    },
+    {
+      "setup": "whisper-large-v3-turbo / openai/gpt-oss-20b",
+      "language": "hi-en",
+      "preset": "bad_line",
+      "runs": 4,
+      "completed": 1,
+      "statuses": {
+        "completed": 1,
+        "turn_timeout": 3
+      },
+      "loose_wer_mean": 0.9714285714285714,
+      "latency_n": 7,
+      "latency_p50_ms": 8706.436999999998,
+      "latency_p95_ms": 9455.195299999998,
+      "stop_p50_ms": 286.1260000000002,
+      "task_pass": 0,
+      "task_scored": 4,
+      "judge_mean": 2.2375,
+      "script_unsupported_turns": 0
+    },
+    {
+      "setup": "whisper-large-v3-turbo / openai/gpt-oss-20b",
+      "language": "kn-en",
+      "preset": "clean",
+      "runs": 1,
+      "completed": 1,
+      "statuses": {
+        "completed": 1
+      },
+      "loose_wer_mean": 0.9,
+      "latency_n": 4,
+      "latency_p50_ms": 3649.6590000000006,
+      "latency_p95_ms": 6160.165049999999,
+      "stop_p50_ms": null,
+      "task_pass": 0,
+      "task_scored": 1,
+      "judge_mean": 2.0,
+      "script_unsupported_turns": 0
+    },
+    {
+      "setup": "whisper-large-v3-turbo / openai/gpt-oss-20b",
+      "language": "kn-en",
+      "preset": "phone",
+      "runs": 1,
+      "completed": 1,
+      "statuses": {
+        "completed": 1
+      },
+      "loose_wer_mean": 0.5,
+      "latency_n": 4,
+      "latency_p50_ms": 3955.6939999999986,
+      "latency_p95_ms": 6280.227099999997,
+      "stop_p50_ms": null,
+      "task_pass": 0,
+      "task_scored": 1,
+      "judge_mean": 1.75,
+      "script_unsupported_turns": 0
+    },
+    {
+      "setup": "whisper-large-v3-turbo / openai/gpt-oss-20b",
+      "language": "kn-en",
+      "preset": "phone_noisy",
+      "runs": 1,
+      "completed": 0,
+      "statuses": {
+        "turn_timeout": 1
+      },
+      "loose_wer_mean": null,
+      "latency_n": 0,
+      "latency_p50_ms": null,
+      "latency_p95_ms": null,
+      "stop_p50_ms": null,
+      "task_pass": 0,
+      "task_scored": 1,
+      "judge_mean": null,
+      "script_unsupported_turns": 0
+    },
+    {
+      "setup": "whisper-large-v3-turbo / openai/gpt-oss-20b",
+      "language": "kn-en",
+      "preset": "phone_lossy",
+      "runs": 1,
+      "completed": 1,
+      "statuses": {
+        "completed": 1
+      },
+      "loose_wer_mean": 0.6,
+      "latency_n": 4,
+      "latency_p50_ms": 3148.383,
+      "latency_p95_ms": 5152.199850000001,
+      "stop_p50_ms": null,
+      "task_pass": 0,
+      "task_scored": 1,
+      "judge_mean": 1.5,
+      "script_unsupported_turns": 0
+    },
+    {
+      "setup": "whisper-large-v3-turbo / openai/gpt-oss-20b",
+      "language": "kn-en",
+      "preset": "bad_line",
+      "runs": 1,
+      "completed": 0,
+      "statuses": {
+        "turn_timeout": 1
+      },
+      "loose_wer_mean": null,
+      "latency_n": 2,
+      "latency_p50_ms": 5239.373,
+      "latency_p95_ms": 8395.2248,
+      "stop_p50_ms": null,
+      "task_pass": 0,
+      "task_scored": 1,
+      "judge_mean": 1.75,
+      "script_unsupported_turns": 0
+    },
+    {
+      "setup": "whisper-large-v3-turbo / openai/gpt-oss-20b",
+      "language": "ta-en",
+      "preset": "clean",
+      "runs": 1,
+      "completed": 1,
+      "statuses": {
+        "completed": 1
+      },
+      "loose_wer_mean": 0.35714285714285715,
+      "latency_n": 4,
+      "latency_p50_ms": 4264.424,
+      "latency_p95_ms": 5821.919950000002,
+      "stop_p50_ms": null,
+      "task_pass": 0,
+      "task_scored": 1,
+      "judge_mean": 2.0,
+      "script_unsupported_turns": 1
+    },
+    {
+      "setup": "whisper-large-v3-turbo / openai/gpt-oss-20b",
+      "language": "ta-en",
+      "preset": "phone",
+      "runs": 1,
+      "completed": 1,
+      "statuses": {
+        "completed": 1
+      },
+      "loose_wer_mean": 0.14285714285714285,
+      "latency_n": 4,
+      "latency_p50_ms": 3830.036500000001,
+      "latency_p95_ms": 5501.637000000002,
+      "stop_p50_ms": null,
+      "task_pass": 0,
+      "task_scored": 1,
+      "judge_mean": 4.0,
+      "script_unsupported_turns": 2
+    },
+    {
+      "setup": "whisper-large-v3-turbo / openai/gpt-oss-20b",
+      "language": "ta-en",
+      "preset": "phone_noisy",
+      "runs": 1,
+      "completed": 0,
+      "statuses": {
+        "turn_timeout": 1
+      },
+      "loose_wer_mean": null,
+      "latency_n": 0,
+      "latency_p50_ms": null,
+      "latency_p95_ms": null,
+      "stop_p50_ms": null,
+      "task_pass": 0,
+      "task_scored": 1,
+      "judge_mean": null,
+      "script_unsupported_turns": 0
+    },
+    {
+      "setup": "whisper-large-v3-turbo / openai/gpt-oss-20b",
+      "language": "ta-en",
+      "preset": "phone_lossy",
+      "runs": 1,
+      "completed": 1,
+      "statuses": {
+        "completed": 1
+      },
+      "loose_wer_mean": 0.14285714285714285,
+      "latency_n": 4,
+      "latency_p50_ms": 6481.9285,
+      "latency_p95_ms": 10545.440400000001,
+      "stop_p50_ms": null,
+      "task_pass": 0,
+      "task_scored": 1,
+      "judge_mean": 2.0,
+      "script_unsupported_turns": 2
+    },
+    {
+      "setup": "whisper-large-v3-turbo / openai/gpt-oss-20b",
+      "language": "ta-en",
+      "preset": "bad_line",
+      "runs": 1,
+      "completed": 1,
+      "statuses": {
+        "completed": 1
+      },
+      "loose_wer_mean": 0.6666666666666666,
+      "latency_n": 4,
+      "latency_p50_ms": 4610.35,
+      "latency_p95_ms": 8119.559650000003,
+      "stop_p50_ms": null,
+      "task_pass": 0,
+      "task_scored": 1,
+      "judge_mean": 3.75,
+      "script_unsupported_turns": 0
+    }
+  ],
+  "left_out": {
+    "rate_limited": 5
+  }
+}
