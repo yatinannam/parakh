@@ -285,3 +285,26 @@ async def test_agent_info_reports_backend_and_clock(monkeypatch: pytest.MonkeyPa
         info = seen[0].data["agent_info"]
         assert info["backend"] == backend
         assert info["clock"] == config.clock
+
+
+@pytest.mark.parametrize(
+    ("model", "label"),
+    [
+        ("small", "local:faster-whisper-small"),
+        ("C:/models/fw-medium", "local:faster-whisper-fw-medium"),
+        ("C:\\models\\fw-medium", "local:faster-whisper-fw-medium"),
+    ],
+)
+async def test_local_stt_label_holds_no_directory(
+    monkeypatch: pytest.MonkeyPatch, no_whisper_load: None, model: str, label: str
+) -> None:
+    monkeypatch.setattr(bot, "Pipeline", _SpyPipeline)
+    config = load_config().model_copy(update={"local_stt_model": model})
+    task, transport = bot.build_task(config, "test-key", stt_mode="local")
+    assert _SpyPipeline.last is not None
+    local = next(p for p in _SpyPipeline.last.listed if isinstance(p, ClinicLocalSTT))
+    assert local._settings.model == model
+    seen = _spy_frames(task, monkeypatch)
+    await _handler(transport, "on_client_connected")(transport, object())
+    assert isinstance(seen[0], RTVIServerMessageFrame)
+    assert seen[0].data["agent_info"]["stt_model"] == label

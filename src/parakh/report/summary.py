@@ -13,9 +13,23 @@ from parakh.report.model import Report, load_report
 from parakh.score.latency import TurnLatency, latency_stats
 
 NOTE = (
-    "Loose WER is the mean over completed runs. Latency pools every answered turn. "
-    "Each cell uses the newest report per scenario, preset and setup."
+    "Loose WER is the mean over completed runs, without the turns transcribed in a script "
+    "Parakh cannot compare (shown as left out). Latency pools every answered turn, n in all, "
+    "including turns of runs that did not complete. Stop p50 is the median over barge-in turns "
+    "where the agent yielded. Task pass counts every run in the cell with an expected booking. "
+    "Judge mean covers the runs the judge rated. Each cell uses the newest report per scenario, "
+    "preset and setup."
 )
+# Statuses that say nothing about the agent. Timeouts, disconnects and hang-ups are its results.
+NOT_MEASURED = {
+    "rate_limited",
+    "hms_error",
+    "agent_unreachable",
+    "protocol_error",
+    "internal_error",
+    "interrupted",
+    "real_data_refused",
+}
 _LANGUAGE_ORDER = ("hi-en", "kn-en", "ta-en")
 
 
@@ -50,6 +64,8 @@ class Summary(_Strict):
     created_at: str
     setups: list[str]
     cells: list[SummaryCell]
+    # Reports dropped because they did not measure the agent, by reason.
+    left_out: dict[str, int] = {}
 
 
 def setup_label(report: Report) -> str:
@@ -102,19 +118,16 @@ def _cell(setup: str, language: str, preset: str, reports: list[Report]) -> Summ
     ]
     tasks = [r.task_success.status for r in reports if r.task_success is not None]
     judged = [r.judge.mean for r in reports if r.judge is not None]
+    done = [r for r in reports if r.status == "completed"]
     return SummaryCell(
         setup=setup,
         language=language,
         preset=preset,
         runs=len(reports),
-        completed=statuses["completed"],
+        completed=statuses.get("completed", 0),
         statuses=dict(sorted(statuses.items())),
         loose_wer_mean=_mean(
-            [
-                r.metrics.loose_wer
-                for r in reports
-                if r.status == "completed" and r.metrics.loose_wer is not None
-            ]
+            [r.metrics.loose_wer for r in done if r.metrics.loose_wer is not None]
         ),
         latency_n=stats.n,
         latency_p50_ms=stats.p50_ms,
@@ -123,13 +136,20 @@ def _cell(setup: str, language: str, preset: str, reports: list[Report]) -> Summ
         task_pass=tasks.count("pass"),
         task_scored=tasks.count("pass") + tasks.count("fail"),
         judge_mean=_mean([m for m in judged if m is not None]),
-        script_unsupported_turns=sum(len(r.metrics.script_unsupported_turns) for r in reports),
+        script_unsupported_turns=sum(len(r.metrics.script_unsupported_turns) for r in done),
     )
 
 
 def summarize(reports: list[Report]) -> Summary:
     newest: dict[tuple[str, str, str], Report] = {}
+    left_out: dict[str, int] = defaultdict(int)
     for r in reports:
+        if r.status in NOT_MEASURED:
+            left_out[r.status] += 1
+            continue
+        if r.timing_unreliable:
+            left_out["timing_unreliable"] += 1
+            continue
         key = (setup_label(r), r.scenario_id, r.preset)
         held = newest.get(key)
         if held is None or (r.created_at, r.run_id) > (held.created_at, held.run_id):
@@ -146,6 +166,7 @@ def summarize(reports: list[Report]) -> Summary:
         created_at=datetime.now(UTC).isoformat(timespec="seconds"),
         setups=sorted({c.setup for c in cells}),
         cells=cells,
+        left_out=dict(sorted(left_out.items())),
     )
 
 
@@ -155,12 +176,24 @@ def _na(value: float | None, text: str) -> str:
 
 def _row(c: SummaryCell) -> str:
     wer = _na(c.loose_wer_mean, f"{(c.loose_wer_mean or 0) * 100:.1f} %")
-    latency = _na(c.latency_p50_ms, f"{c.latency_p50_ms or 0:.0f} / {c.latency_p95_ms or 0:.0f} ms")
+    skipped = c.script_unsupported_turns
+    if skipped:
+        wer += f" ({skipped} turn{'' if skipped == 1 else 's'} left out)"
+    p50, p95 = c.latency_p50_ms or 0, c.latency_p95_ms or 0
+    latency = _na(c.latency_p50_ms, f"{p50:.0f} / {p95:.0f} ms (n={c.latency_n})")
     stop = _na(c.stop_p50_ms, f"{c.stop_p50_ms or 0:.0f} ms")
     task = f"{c.task_pass}/{c.task_scored}" if c.task_scored else "n/a"
     judge = _na(c.judge_mean, f"{c.judge_mean or 0:.1f}")
-    cols = [c.preset, c.setup, f"{c.completed}/{c.runs}", wer, latency, stop, task, judge]
+    setup = " ".join(c.setup.splitlines()).replace("|", "\\|")
+    cols = [c.preset, setup, f"{c.completed}/{c.runs}", wer, latency, stop, task, judge]
     return "| " + " | ".join(cols) + " |"
+
+
+def _left_out_line(left_out: dict[str, int]) -> str:
+    total = sum(left_out.values())
+    reasons = ", ".join(f"{reason} {n}" for reason, n in left_out.items())
+    runs = "run" if total == 1 else "runs"
+    return f"Left out: {total} {runs} that did not measure the agent ({reasons})."
 
 
 def render_markdown(summary: Summary) -> str:
@@ -176,6 +209,8 @@ def render_markdown(summary: Summary) -> str:
         cells.sort(key=lambda c: (_preset_rank(c.preset), c.preset, c.setup))
         lines += [f"### {language}", "", header, divider, *(_row(c) for c in cells), ""]
     lines += [NOTE, ""]
+    if summary.left_out:
+        lines += [_left_out_line(summary.left_out), ""]
     return "\n".join(lines)
 
 

@@ -16,6 +16,8 @@ from parakh.report.model import (
     write_report_json,
 )
 from parakh.report.summary import (
+    NOTE,
+    Summary,
     SummaryError,
     collect_reports,
     render_markdown,
@@ -117,9 +119,11 @@ def test_empty_cell_shows_na() -> None:
     summary = summarize([rep(status="turn_timeout", loose_wer=0.9)])
     (cell,) = summary.cells
     assert cell.loose_wer_mean is None
-    row = next(line for line in render_markdown(summary).splitlines() if "clean" in line)
-    assert "0/1" in row
-    assert "n/a" in row
+    row = next(line for line in render_markdown(summary).splitlines() if "| clean |" in line)
+    cols = [c.strip() for c in row.split("|")[1:-1]]
+    assert cols[2] == "0/1"
+    assert cols[3] == "n/a"
+    assert cell.statuses == {"turn_timeout": 1}
 
 
 def test_latency_pools_turns() -> None:
@@ -221,3 +225,145 @@ def test_summary_cli_no_reports_exit_2(tmp_path: Path) -> None:
     result = CliRunner().invoke(app, ["summary", str(empty), "--out", str(tmp_path / "o")])
     assert result.exit_code == 2
     assert "no report.json under" in result.output
+
+
+NOT_MEASURED_STATUSES = [
+    "rate_limited",
+    "hms_error",
+    "agent_unreachable",
+    "protocol_error",
+    "internal_error",
+    "interrupted",
+    "real_data_refused",
+]
+
+
+def test_newer_hms_error_report_makes_no_unknown_setup() -> None:
+    done = rep(run_id="r1", created_at="2026-12-13T09:00:00+00:00")
+    failed = rep(
+        run_id="r2",
+        created_at="2026-12-13T10:00:00+00:00",
+        status="hms_error",
+        agent_info={},
+    )
+    summary = summarize([failed, done])
+    (cell,) = summary.cells
+    assert summary.setups == [f"{STT} / {LLM}"]
+    assert cell.completed == cell.runs == 1
+    assert summary.left_out == {"hms_error": 1}
+
+
+@pytest.mark.parametrize("status", NOT_MEASURED_STATUSES)
+def test_unmeasured_run_adds_nothing(status: str) -> None:
+    done = rep(scenario_id="a", turns=[turn(0, 1000.0)], loose_wer=0.2)
+    other = rep(
+        scenario_id="b",
+        status=status,
+        turns=[turn(0, 9000.0, stop=900.0)],
+        loose_wer=0.9,
+        task_success=TaskResult(status="fail"),
+        judge=JudgeReport(status="skipped", prompt_version="1"),
+    )
+    (alone,) = summarize([done]).cells
+    summary = summarize([done, other])
+    assert summary.cells == [alone]
+    assert summary.left_out == {status: 1}
+
+
+def test_unmeasured_newer_run_does_not_replace_a_measured_one() -> None:
+    done = rep(run_id="r1", created_at="2026-12-13T09:00:00+00:00", loose_wer=0.2)
+    limited = rep(run_id="r2", created_at="2026-12-13T10:00:00+00:00", status="rate_limited")
+    (cell,) = summarize([done, limited]).cells
+    assert cell.statuses == {"completed": 1}
+    assert cell.loose_wer_mean == pytest.approx(0.2)
+
+
+def test_timing_unreliable_run_is_left_out_and_status_wins() -> None:
+    slow = rep(scenario_id="a", timing_unreliable=True)
+    both = rep(scenario_id="b", status="rate_limited", timing_unreliable=True)
+    summary = summarize([slow, both, rep(scenario_id="c")])
+    (cell,) = summary.cells
+    assert cell.runs == 1
+    assert summary.left_out == {"rate_limited": 1, "timing_unreliable": 1}
+    assert list(summary.left_out) == ["rate_limited", "timing_unreliable"]
+
+
+@pytest.mark.parametrize(
+    "status", ["turn_timeout", "call_timeout", "agent_disconnected", "agent_hung_up_early"]
+)
+def test_agent_results_stay(status: str) -> None:
+    summary = summarize([rep(status=status)])
+    (cell,) = summary.cells
+    assert cell.statuses == {status: 1}
+    assert summary.left_out == {}
+    assert "Left out:" not in render_markdown(summary)
+
+
+def test_left_out_line() -> None:
+    one = summarize([rep(scenario_id="a", status="rate_limited")])
+    assert (
+        "Left out: 1 run that did not measure the agent (rate_limited 1)."
+        in render_markdown(one).splitlines()
+    )
+    many = summarize(
+        [rep(scenario_id=s, status="rate_limited") for s in "abc"]
+        + [rep(scenario_id="d", status="hms_error")]
+    )
+    lines = render_markdown(many).splitlines()
+    line = "Left out: 4 runs that did not measure the agent (hms_error 1, rate_limited 3)."
+    assert lines.index(line) > lines.index(NOTE)
+
+
+def test_all_left_out_still_writes_files(tmp_path: Path) -> None:
+    write(rep(status="rate_limited"), tmp_path / "in put" / "run")
+    out = tmp_path / "out dir"
+    result = CliRunner().invoke(app, ["summary", str(tmp_path / "in put"), "--out", str(out)])
+    assert result.exit_code == 0, result.output
+    text = (out / "summary.md").read_text(encoding="utf-8")
+    assert "Left out: 1 run that did not measure the agent (rate_limited 1)." in text
+    assert "|" not in text
+    assert (out / "summary.json").is_file()
+
+
+def _flagged(sid: str, indices: list[int], **update: Any) -> Report:
+    report = rep(scenario_id=sid, loose_wer=0.143, **update)
+    metrics = report.metrics.model_copy(update={"script_unsupported_turns": indices})
+    return report.model_copy(update={"metrics": metrics})
+
+
+def _cols(summary: Summary) -> list[str]:
+    row = next(line for line in render_markdown(summary).splitlines() if "| clean |" in line)
+    return [c.strip() for c in row.split(" | ")]
+
+
+def test_wer_cell_shows_turns_left_out_of_completed_runs_only() -> None:
+    summary = summarize([_flagged("a", [0, 2]), _flagged("b", [1], status="turn_timeout")])
+    (cell,) = summary.cells
+    assert cell.script_unsupported_turns == 2
+    assert _cols(summary)[3] == "14.3 % (2 turns left out)"
+    assert _cols(summarize([_flagged("a", [0])]))[3] == "14.3 % (1 turn left out)"
+    assert _cols(summarize([_flagged("a", [])]))[3] == "14.3 %"
+
+
+def test_latency_cell_shows_turn_count() -> None:
+    summary = summarize([rep(turns=[turn(0, 1000.0), turn(1, 3000.0)])])
+    assert _cols(summary)[4].endswith("ms (n=2)")
+    assert _cols(summarize([rep(turns=[])]))[4] == "n/a"
+
+
+def test_note_says_what_each_figure_covers() -> None:
+    assert NOTE == (
+        "Loose WER is the mean over completed runs, without the turns transcribed in a script "
+        "Parakh cannot compare (shown as left out). Latency pools every answered turn, n in all, "
+        "including turns of runs that did not complete. Stop p50 is the median over barge-in "
+        "turns where the agent yielded. Task pass counts every run in the cell with an expected "
+        "booking. Judge mean covers the runs the judge rated. Each cell uses the newest report "
+        "per scenario, preset and setup."
+    )
+    assert NOTE in render_markdown(summarize([rep()]))
+
+
+def test_setup_label_cannot_break_the_table() -> None:
+    summary = summarize([rep(agent_info={"stt_model": "a|b", "llm_model": "c\nd\r\ne"})])
+    row = next(line for line in render_markdown(summary).splitlines() if "| clean |" in line)
+    assert "a\\|b / c d e" in row

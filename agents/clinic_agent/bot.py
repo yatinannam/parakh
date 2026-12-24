@@ -3,6 +3,7 @@
 import importlib.metadata
 import inspect
 from collections.abc import Callable, Mapping
+from pathlib import PureWindowsPath
 from typing import Any
 
 from pipecat.audio.vad.silero import SileroVADAnalyzer
@@ -74,7 +75,8 @@ def build_task(
                 model=config.local_stt_model, language=Language(config.stt_language)
             ),
         )
-        stt_label = f"local:faster-whisper-{config.local_stt_model}"
+        # A model directory must not reach a report; PureWindowsPath splits on / and \.
+        stt_label = f"local:faster-whisper-{PureWindowsPath(config.local_stt_model).name}"
     else:
         stt = ClinicSTT(
             api_key=groq_api_key,
