@@ -4,6 +4,7 @@
 |---|---|
 | [`../CLAUDE.md`](../CLAUDE.md) | Project brief and hard constraints. |
 | [`../CONTRIBUTING.md`](../CONTRIBUTING.md) | Working rules: the Calibrate clean-room rule, hard constraints, workflow, supply-chain pins. |
+| [`../CHANGELOG.md`](../CHANGELOG.md) | What each release contains. |
 | [`superpowers/specs/2026-11-15-parakh-design.md`](superpowers/specs/2026-11-15-parakh-design.md) | Full design: architecture, components, testing, CI, milestones, edge-case register, decisions. |
 | [`superpowers/plans/2026-11-15-m0-foundations.md`](superpowers/plans/2026-11-15-m0-foundations.md) | M0 plan: repo hygiene, tools, CI, Task 1 run. Later milestones add one plan each to [`superpowers/plans/`](superpowers/plans/). |
 | [`superpowers/plans/2026-11-16-m1-mvp.md`](superpowers/plans/2026-11-16-m1-mvp.md) | M1 plan: scenario, caller TTS, call driver, latency, script-tolerant WER, report, CLI, clinic test agent. |
@@ -11,10 +12,12 @@
 | [`superpowers/plans/2026-11-22-m3a-judge-and-scenarios.md`](superpowers/plans/2026-11-22-m3a-judge-and-scenarios.md) | M3a plan: M2 carry-over, the Hinglish pack, the hardened normaliser, the quota guard and resume, the advisory LLM judge, the live runs. |
 | [`superpowers/plans/2026-11-24-m3b-languages-and-real-audio.md`](superpowers/plans/2026-11-24-m3b-languages-and-real-audio.md) | M3b plan: M3a carry-overs, agent language profiles, the Kannada-English and Tamil-English packs and normaliser, the heavy-model lock and local STT, real recordings, the Parler benchmark, the live runs. |
 | [`superpowers/plans/2026-12-09-m4-hms-and-e2e.md`](superpowers/plans/2026-12-09-m4-hms-and-e2e.md) | M4 plan: mock HMS, end-state adapter and task success, the agent booking through the HMS, the D12 threshold flags, the e2e workflow, live runs. |
+| [`superpowers/plans/2026-12-12-m5-public-release.md`](superpowers/plans/2026-12-12-m5-public-release.md) | M5 plan: the setup summary, the scenario pack archive, screenshots, the comparison run, the release README, the tag. |
 | [`research/2026-11-15-calibrate-analysis.md`](research/2026-11-15-calibrate-analysis.md) | Task 1: what Calibrate covers and lacks, the free-model run, and the verdict. |
 | [`research/2026-11-15-free-tier-and-platform-notes.md`](research/2026-11-15-free-tier-and-platform-notes.md) | Free-tier limits, data policies, Windows wheel checks, licences. |
 | [`research/2026-11-16-pipecat-evals-note.md`](research/2026-11-16-pipecat-evals-note.md) | `pipecat.evals` in Pipecat 1.16: what it does, what it needs from the bot, what it lacks for Parakh, and decision D14. |
 | [`research/2026-12-09-parler-benchmark.md`](research/2026-12-09-parler-benchmark.md) | Indic Parler-TTS on the laptop CPU: speed, memory, Groq Whisper intelligibility per language, and the D21 ruling (not adopted). |
+| [`research/2026-12-12-calibrate-coverage.md`](research/2026-12-12-calibrate-coverage.md) | Calibrate re-checked for the release: the coverage table, with evidence per row, and what changed since November. |
 | [`kg/`](kg/README.md) | Knowledge graph: `graph.yaml` plus Mermaid views. |
 | [`runbooks/api-keys.md`](runbooks/api-keys.md) | Creating and checking free API keys (Groq; Gemini as the optional judge fallback; the Hugging Face read token for the Parler benchmark); what to do if a key leaks. |
 | [`runbooks/record-real.md`](runbooks/record-real.md) | Real recordings: which scenarios to record, file names, `recordings status` and its clip check, the local-STT agent, `--real`, and what stays on the laptop. |

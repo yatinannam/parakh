@@ -33,6 +33,7 @@ flowchart LR
   judge["LLM judge"]
   mock_hms["Mock HMS"]
   normalizer["Script-tolerant normaliser"]
+  pack_release["Scenario pack archive"]
   parler_bench["Parler benchmark"]
   quota["Quota guard"]
   recordings["Real recordings + gate"]
@@ -45,6 +46,8 @@ flowchart LR
   score_latency["Latency scorer"]
   score_task["Task success"]
   score_wer["WER scorer"]
+  screenshot_tool["Screenshot tool"]
+  setup_summary["Setup summary"]
   t_calibrate_eval["Calibrate free-model wrapper"]
   t_check_keys["Key check"]
   t_kg_render["KG renderer"]
@@ -86,6 +89,7 @@ flowchart LR
   cli -->|calls| mock_hms
   cli -->|calls| recordings
   cli -->|calls| report_compare
+  cli -->|calls| setup_summary
   cli -->|calls| thresholds
   degrader -->|produces| call_driver
   e2e_workflow -->|calls| cli
@@ -107,10 +111,12 @@ flowchart LR
   recordings -->|produces| call_driver
   report -->|depends_on| end_state_adapter
   report -->|produces| report_compare
+  report -->|produces| setup_summary
   report -->|depends_on| thresholds
   report -->|depends_on| x_whisper
   report_compare -->|depends_on| score_task
   scenario -->|produces| tts_cache
+  scenario_pack -->|produces| pack_release
   scenario_pack -->|depends_on| scenario
   scenario_pack_kn_ta -->|depends_on| scenario
   score_bargein -->|produces| report
@@ -171,6 +177,9 @@ flowchart TB
   d22[/"D22 Mock HMS ships in the package"/]
   d23[/"D23 e2e gates on the pipeline"/]
   d24[/"D24 e2e on the laptop while edge-tts refuses runners"/]
+  d25[/"D25 Comparison on 6 scenarios"/]
+  d26[/"D26 Summary rules"/]
+  d27[/"D27 Release form"/]
   d3[/"D3 HMS = hospital mgmt system"/]
   d4[/"D4 Scripted caller"/]
   d5[/"D5 Test agent stack"/]
@@ -189,8 +198,10 @@ flowchart TB
   judge["LLM judge"]
   m3(("M3 Indic layer + judge"))
   m4(("M4 HMS adapter + CI e2e"))
+  m5(("M5 Public release"))
   mock_hms["Mock HMS"]
   normalizer["Script-tolerant normaliser"]
+  pack_release["Scenario pack archive"]
   parler_bench["Parler benchmark"]
   quota["Quota guard"]
   r_alignment>"Turn alignment"]
@@ -213,6 +224,8 @@ flowchart TB
   score_bargein["Barge-in scorer"]
   score_task["Task success"]
   score_wer["WER scorer"]
+  screenshot_tool["Screenshot tool"]
+  setup_summary["Setup summary"]
   t_calibrate_eval["Calibrate free-model wrapper"]
   t_check_keys["Key check"]
   t_kg_render["KG renderer"]
@@ -254,6 +267,9 @@ flowchart TB
   d23 -->|documented_in| doc_spec
   d23 -->|delivered_in| m4
   d24 -->|documented_in| doc_spec
+  d25 -->|documented_in| doc_spec
+  d26 -->|documented_in| doc_spec
+  d27 -->|documented_in| doc_spec
   d9 -->|mitigates| r_license
   degrader -->|mitigates| r_license
   e2e_workflow -->|constrained_by| c_secrets
@@ -272,11 +288,15 @@ flowchart TB
   judge -->|mitigates| r_injection
   m3 -->|decided_by| d15
   m4 -->|decided_by| d24
+  m5 -->|decided_by| d25
   mock_hms -->|decided_by| d22
   mock_hms -->|decided_by| d3
   mock_hms -->|mitigates| r_task_state
   normalizer -->|decided_by| d19
   normalizer -->|mitigates| r_script
+  pack_release -->|decided_by| d27
+  pack_release -->|decided_by| d9
+  pack_release -->|mitigates| r_license
   parler_bench -->|constrained_by| c_free
   parler_bench -->|constrained_by| c_synthetic
   parler_bench -->|decided_by| d21
@@ -297,6 +317,8 @@ flowchart TB
   score_task -->|mitigates| r_task_state
   score_wer -->|decided_by| d11
   score_wer -->|mitigates| r_alignment
+  screenshot_tool -->|decided_by| d27
+  setup_summary -->|decided_by| d26
   t_calibrate_eval -->|constrained_by| c_free
   t_calibrate_eval -->|constrained_by| c_synthetic
   t_calibrate_eval -->|decided_by| d2
@@ -381,6 +403,9 @@ flowchart LR
   end
   subgraph g_m5[" "]
     m5(("M5 Public release"))
+    pack_release["Scenario pack archive"]
+    screenshot_tool["Screenshot tool"]
+    setup_summary["Setup summary"]
   end
   backlog -->|depends_on| m5
   m1 -->|depends_on| m0
