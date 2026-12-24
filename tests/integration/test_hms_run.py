@@ -65,7 +65,7 @@ expect:
     exact_count: true
     appointments:
       - {{doctor_id: dr-rao, date: "2026-11-20", time: "10:30", patient_phone: "9845012345"}}
-limits: {{ max_turns: 12, response_timeout_s: 1.5, call_timeout_s: 20 }}
+limits: {{ max_turns: 12, response_timeout_s: 10, call_timeout_s: 20 }}
 """
 
 

@@ -14,7 +14,7 @@ from parakh.cli import app
 ROOT = Path(__file__).resolve().parents[2]
 FENCE = re.compile(r"^\s*(```|~~~)")
 INLINE_CODE = re.compile(r"`[^`\n]*`")
-LINK = re.compile(r"(!?)\[[^\]]*\]\(([^)\s]+)(?:\s+\"[^\"]*\")?\)")
+LINK = re.compile(r"\]\(([^)\s]+)(?:\s+\"[^\"]*\")?\)")
 RUN_PARAKH = re.compile(
     r"\buv\s+run\s+(?:-\S+\s+(?:\S+\s+)?)*?parakh\s+([^\s|;&]+)(?:\s+([^\s|;&]+))?"
 )
@@ -78,7 +78,7 @@ def _links(path: Path) -> list[str]:
             continue
         line = INLINE_CODE.sub("", line)
         for m in LINK.finditer(line):
-            targets.append(m.group(2))
+            targets.append(m.group(1))
     return targets
 
 
@@ -94,3 +94,9 @@ def test_doc_links_resolve() -> None:
             if not (doc.parent / rel).exists():
                 broken.append(f"{doc.relative_to(ROOT).as_posix()}: {target}")
     assert not broken, "broken links:\n" + "\n".join(broken)
+
+
+def test_links_include_the_outer_target_of_a_badge(tmp_path: Path) -> None:
+    doc = tmp_path / "d.md"
+    doc.write_text('[![alt](img.svg)](LICENSE) and [b](x.md "t")\n', encoding="utf-8")
+    assert _links(doc) == ["img.svg", "LICENSE", "x.md"]

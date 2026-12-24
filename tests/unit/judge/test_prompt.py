@@ -19,10 +19,10 @@ def test_payload_holds_no_paths_urls_or_info() -> None:
         turn(1),
         agent_url="ws://secret-host:1234/ws",
         agent_info={"owner": "Someone Private"},
-        warnings=["C:\\Users\\ninja\\x.wav missing"],
+        warnings=["C:\\Users\\someuser\\x.wav missing"],
     )
     p = judge_payload(r)
-    for bad in ("secret-host", "ws://", "Someone Private", "ninja", "x.wav", "missing"):
+    for bad in ("secret-host", "ws://", "Someone Private", "someuser", "x.wav", "missing"):
         assert bad not in p
 
 

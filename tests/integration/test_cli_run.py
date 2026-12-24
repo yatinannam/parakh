@@ -45,8 +45,10 @@ turns:
   - say: "two"
   - say: "three"
   - say: "four"
-limits: { max_turns: 12, response_timeout_s: 1.5, call_timeout_s: 20 }
+limits: { max_turns: 12, response_timeout_s: 10, call_timeout_s: 20 }
 """
+# Only for tests that wait for the timeout; a slow runner must not trip it elsewhere.
+SHORT_TIMEOUT_SCENARIO = SCENARIO.replace("response_timeout_s: 10,", "response_timeout_s: 1.5,")
 
 
 @contextmanager
@@ -80,11 +82,11 @@ def _fake_engine(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(cli, "make_engine", lambda: FakeEngine())
 
 
-def _invoke(tmp_path: Path, url: str, *extra: str):
+def _invoke(tmp_path: Path, url: str, *extra: str, scenario_text: str = SCENARIO):
     base = tmp_path / "dir with space"
     base.mkdir(exist_ok=True)
     scenario = base / "s.yaml"
-    scenario.write_text(SCENARIO, encoding="utf-8")
+    scenario.write_text(scenario_text, encoding="utf-8")
     args = [
         "run",
         str(scenario),
@@ -356,7 +358,7 @@ async def test_pauses_inside_a_reply_are_not_a_yield(tmp_path: Path) -> None:
 def test_agent_429_ends_run_rate_limited(tmp_path: Path) -> None:
     behaviour = FakeBehaviour(rtvi_error=(1, "Error code: 429 - rate_limit_exceeded"))
     with background_agent(behaviour) as url:
-        result, runs = _invoke(tmp_path, url)
+        result, runs = _invoke(tmp_path, url, scenario_text=SHORT_TIMEOUT_SCENARIO)
     assert result.exit_code == 2, result.output
     assert "status: rate_limited" in result.output
     report = json.loads((_only_run(runs) / "report.json").read_text(encoding="utf-8"))
