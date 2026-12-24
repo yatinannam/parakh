@@ -71,7 +71,7 @@ def test_pack_is_deterministic(tmp_path):
     assert a.read_bytes() == b.read_bytes()
 
 
-@pytest.mark.parametrize("version", ["v0.1", "0.1", "1.2.3.4", ""])
+@pytest.mark.parametrize("version", ["v0.1", "0.1", "1.2.3.4", "", "0.1.0\n"])
 def test_pack_rejects_bad_version(tmp_path, version):
     root = make_tree(tmp_path)
     args = ["--version", version, "--out", str(tmp_path / "o"), "--root", str(root)]
@@ -99,3 +99,24 @@ def test_pack_from_repo_has_26_scenarios(tmp_path):
     with zipfile.ZipFile(zpath) as z:
         yamls = [n for n in z.namelist() if "/scenarios/" in n and n.endswith(".yaml")]
     assert len(yamls) == 26
+
+
+def test_pack_bytes_do_not_depend_on_line_endings(tmp_path):
+    root = make_tree(tmp_path)
+    files = [root / rel for rel in pack_files(root)]
+    lf = {f: f.read_bytes().replace(b"\r\n", b"\n") for f in files}
+    for f, data in lf.items():
+        f.write_bytes(data)
+    a = build_pack(root, "0.1.0", tmp_path / "lf").read_bytes()
+    for f, data in lf.items():
+        f.write_bytes(data.replace(b"\n", b"\r\n"))
+    assert build_pack(root, "0.1.0", tmp_path / "crlf").read_bytes() == a
+
+
+def test_pack_exits_2_when_out_is_a_file(tmp_path, capsys):
+    root = make_tree(tmp_path)
+    out = tmp_path / "a file"
+    out.write_text("x", encoding="utf-8")
+    args = ["--version", "0.1.0", "--out", str(out), "--root", str(root)]
+    assert main(args) == 2
+    assert "cannot write the pack" in capsys.readouterr().err

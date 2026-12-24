@@ -367,3 +367,12 @@ def test_setup_label_cannot_break_the_table() -> None:
     summary = summarize([rep(agent_info={"stt_model": "a|b", "llm_model": "c\nd\r\ne"})])
     row = next(line for line in render_markdown(summary).splitlines() if "| clean |" in line)
     assert "a\\|b / c d e" in row
+
+
+def test_summary_cli_out_is_a_file_exit_2(tmp_path: Path) -> None:
+    write(rep(), tmp_path / "in put" / "run")
+    out = tmp_path / "a file"
+    out.write_text("x", encoding="utf-8")
+    result = CliRunner().invoke(app, ["summary", str(tmp_path / "in put"), "--out", str(out)])
+    assert result.exit_code == 2, result.output
+    assert "cannot write the summary" in result.output

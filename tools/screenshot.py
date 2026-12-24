@@ -51,9 +51,12 @@ def find_browser(explicit: Path | None) -> Path | None:
 
 
 def contains_local_path(html_text: str, home: Path) -> bool:
-    """True if the text holds the home directory in backslash, slash or file URI form."""
+    """True if the text holds the home directory in any usual form.
+
+    Forms: backslash, doubled backslash (as in JSON), slash and file URI.
+    """
     haystack = html_text.lower()
-    forms = (str(home), home.as_posix(), home.as_uri())
+    forms = (str(home), str(home).replace("\\", "\\\\"), home.as_posix(), home.as_uri())
     return any(form.lower() in haystack for form in forms)
 
 
@@ -101,7 +104,7 @@ def main(argv: list[str] | None = None) -> int:
 
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.unlink(missing_ok=True)
-    with tempfile.TemporaryDirectory(prefix="parakh-shot-") as profile:
+    with tempfile.TemporaryDirectory(prefix="parakh-shot-", ignore_cleanup_errors=True) as profile:
         cmd = build_command(browser, args.html, args.out, args.width, args.height, Path(profile))
         try:
             result = subprocess.run(  # noqa: S603

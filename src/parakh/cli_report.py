@@ -205,7 +205,12 @@ def summary(
         raise fail(str(exc)) from exc
     if not reports:
         raise fail("no report.json under " + ", ".join(str(p) for p in paths))
-    typer.echo(str(write_summary(summarize(reports), out)))
+    result = summarize(reports)
+    try:
+        path = write_summary(result, out)
+    except OSError as exc:
+        raise fail(f"cannot write the summary in {out}: {type(exc).__name__}") from exc
+    typer.echo(str(path))
 
 
 def register(app: typer.Typer) -> None:

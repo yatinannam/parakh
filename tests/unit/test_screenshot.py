@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import subprocess
+import tempfile
 from pathlib import Path
 from typing import Any
 
@@ -139,3 +140,36 @@ def test_success_reports_size(
     monkeypatch.setattr(subprocess, "run", fake_run)
     assert screenshot.main([str(page), str(out), "--browser", str(exe)]) == 0
     assert "(2 KB)" in capsys.readouterr().out
+
+
+def test_contains_local_path_doubled_backslashes() -> None:
+    home = Path("C:\\Users\\some user")
+    assert screenshot.contains_local_path('"C:\\\\Users\\\\some user\\\\x.wav"', home)
+
+
+def test_contains_local_path_uri_of_home_with_a_space() -> None:
+    home = Path(Path.cwd().anchor) / "Users" / "some user"
+    uri = home.as_uri() + "/report.html"
+    assert "%20" in uri
+    assert screenshot.contains_local_path(f'<a href="{uri}">x</a>', home)
+
+
+def test_profile_cleanup_errors_are_ignored(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    page = _page(tmp_path)
+    exe = tmp_path / "b.exe"
+    exe.write_text("x", encoding="utf-8")
+    seen: dict[str, Any] = {}
+    real = tempfile.TemporaryDirectory
+
+    def spy(*args: Any, **kwargs: Any) -> Any:
+        seen.update(kwargs)
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(tempfile, "TemporaryDirectory", spy)
+    monkeypatch.setattr(
+        subprocess, "run", lambda cmd, **_: subprocess.CompletedProcess(cmd, 1, b"", b"")
+    )
+    screenshot.main([str(page), str(tmp_path / "o.png"), "--browser", str(exe)])
+    assert seen["ignore_cleanup_errors"] is True

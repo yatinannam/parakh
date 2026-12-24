@@ -19,7 +19,7 @@ from pathlib import Path
 from parakh.scenario import ScenarioError
 from tools.pack_index import INDEX_PATH, render_index
 
-_VERSION = re.compile(r"^\d+\.\d+\.\d+$")
+_VERSION = re.compile(r"\d+\.\d+\.\d+")
 _FIXED_TIME = (1980, 1, 1, 0, 0, 0)
 
 
@@ -55,7 +55,7 @@ def _info(name: str, mode: int) -> zipfile.ZipInfo:
 def build_pack(root: Path, version: str, out_dir: Path) -> Path:
     """Write out_dir/parakh-scenarios-<version>.zip and return its path."""
     root = Path(root)
-    if not _VERSION.match(version):
+    if not _VERSION.fullmatch(version):
         raise PackError(f"version {version!r} must look like 1.2.3")
     try:
         expected = render_index(root)
@@ -75,7 +75,9 @@ def build_pack(root: Path, version: str, out_dir: Path) -> Path:
     with zipfile.ZipFile(target, "w") as z:
         z.writestr(_info(f"{top}/", 0o755 | 0o40000), b"")
         for rel in files:
-            z.writestr(_info(f"{top}/{rel.as_posix()}", 0o644), (root / rel).read_bytes())
+            # LF always: a CRLF checkout must give the same sha256 as a clone.
+            data = (root / rel).read_bytes().replace(b"\r\n", b"\n")
+            z.writestr(_info(f"{top}/{rel.as_posix()}", 0o644), data)
     return target
 
 
@@ -89,6 +91,9 @@ def main(argv: list[str] | None = None) -> int:
         target = build_pack(args.root, args.version, args.out)
     except PackError as exc:
         print(exc, file=sys.stderr)
+        return 2
+    except OSError as exc:
+        print(f"cannot write the pack: {type(exc).__name__}: {exc.strerror}", file=sys.stderr)
         return 2
     digest = hashlib.sha256(target.read_bytes()).hexdigest()
     print(f"wrote {target} sha256 {digest}")

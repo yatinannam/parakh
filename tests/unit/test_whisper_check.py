@@ -4,6 +4,8 @@ from pathlib import Path
 import httpx
 import pytest
 
+from parakh.budget.estimate import GROQ_STT_LIMITS
+from tools import whisper_check
 from tools.whisper_check import check, main
 
 BENCH = {
@@ -90,3 +92,8 @@ def test_whisper_check_unreadable_bench_is_error(tmp_path, monkeypatch, bad):
     monkeypatch.setenv("GROQ_API_KEY", "k")
     (tmp_path / "bench.json").write_text(bad, encoding="utf-8")
     assert main([str(tmp_path)]) == 2
+
+
+def test_whisper_check_uses_the_shared_groq_stt_limits() -> None:
+    assert GROQ_STT_LIMITS["rpm"] == whisper_check.WHISPER_RPM
+    assert GROQ_STT_LIMITS["rpd"] == whisper_check.WHISPER_RPD

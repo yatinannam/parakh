@@ -18,6 +18,7 @@ from typing import Any
 import httpx
 
 from parakh.budget import DailyCounter, TokenBucket, send_with_backoff
+from parakh.budget.estimate import GROQ_STT_LIMITS
 from parakh.budget.guard import remote_call
 from parakh.env import load_env
 from parakh.score.wer import loose_wer
@@ -25,8 +26,8 @@ from tools.parler_bench.parler_bench.metrics import passes
 
 GROQ_URL = "https://api.groq.com/openai/v1/audio/transcriptions"
 MODEL = "whisper-large-v3-turbo"
-WHISPER_RPM = 20
-WHISPER_RPD = 2000
+WHISPER_RPM = GROQ_STT_LIMITS["rpm"]
+WHISPER_RPD = GROQ_STT_LIMITS["rpd"]
 QUOTA_ROOT = Path(".cache/quota")
 WER_LANGUAGE = {"hi": "hi-en", "kn": "kn-en", "ta": "ta-en", "en": "en"}
 
