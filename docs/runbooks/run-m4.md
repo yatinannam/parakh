@@ -62,7 +62,7 @@ The job ends in one of these ways:
 | Summary line | Meaning | Job |
 |---|---|---|
 | `skipped: GROQ_API_KEY is not set` | No secret. | Green |
-| `skipped: Groq budget low` | Fewer than 3 times the plan's estimated LLM requests remain today, read from `x-ratelimit-remaining-requests`. Groq exposes no tokens-per-day header, so the token limit is not checked. | Green |
+| `skipped: Groq budget low` | Fewer than the plan's estimated LLM requests (52) remain today, read from `x-ratelimit-remaining-requests`. Groq exposes no tokens-per-day header, so the token limit is not checked. | Green |
 | `skipped_infra: edge-tts unreachable` | `tts build` failed, or the live uncached probe failed. The agent speaks through edge-tts too, so a cache hit is not enough. | Green |
 | (check output) | `tools/e2e_check.py` passed: 4 reports, none in an infrastructure status, task success scored `pass` or `fail`, and the agent reported the HMS backend. | Green |
 | (check output) | Any check failed. This includes: no run `completed` (every call timed out or disconnected), and any run `rate_limited` (`rate limited: Groq budget exhausted`). | Red |

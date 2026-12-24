@@ -18,7 +18,7 @@ Budget: 8 OpenRouter requests per run in practice (4 agent, 3 user, 1 judge); at
 All commands run in a WSL Ubuntu terminal (`wsl -d Ubuntu`). `REPO` is this repo seen from WSL:
 
 ```
-REPO=/mnt/c/Users/ninja/OneDrive/Documents/Yatin/Projects/parakh
+REPO=/mnt/c/path/to/parakh
 ```
 
 ### 1. System packages (needs your sudo password)

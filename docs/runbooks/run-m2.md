@@ -24,7 +24,7 @@ To hear a preset on one clip: `uv run parakh degrade <clip.wav> --preset bad_lin
 uv run parakh budget scenarios/hinglish --preset all
 ```
 
-The estimate counts 3 STT and 3 LLM requests per caller turn (plus one LLM request for the greeting), times the number of presets. For 2 scenarios and 5 presets: 120 STT and 130 LLM requests, within the free limits (2,000 STT requests a day). Real use was lower (table below), but noise presets can add STT requests when the agent's VAD reacts to the noise.
+The estimate counts 3 STT and 3 LLM requests per caller turn (plus one LLM request for the greeting), times the number of presets. For 2 scenarios and 5 presets: 120 STT and 130 LLM requests, within the free limits of November 2026 (2,000 STT requests a day). **Since 2026-12-23** the limit is 100 requests a day per model, so split a batch this size across days with `--resume`. Real use was lower (table below), but noise presets can add STT requests when the agent's VAD reacts to the noise.
 
 ## 2. Start the agent (terminal 1)
 

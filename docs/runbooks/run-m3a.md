@@ -51,7 +51,7 @@ For the pack under one preset, the estimate is:
 - 155,700 agent LLM tokens, at the measured 900 tokens per request;
 - 14 judge calls.
 
-That fits Groq's free daily limits. Two presets in one day do not fit the agent model's 200,000 tokens per day: split them across days with `--resume` (section 4).
+That fitted Groq's free daily limits in November 2026. **Since 2026-12-23** the limit is 100 requests a day per model, so the pack takes more than one day: run 4 or 5 scenarios a day and finish with `--resume`. Two presets in one day do not fit the agent model's 200,000 tokens per day: split them across days with `--resume` (section 4).
 
 ## 2. Start the agent
 

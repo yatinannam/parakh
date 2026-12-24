@@ -478,7 +478,7 @@ Expected: a list of ids. Prefer an instruction-tuned model of 70B parameters or 
 
 - [ ] **Step 8: Run the simulation** (about 15 requests, within the roughly 50 per day free cap)
 
-Run: `cd ~/calibrate-eval && set -a && . ./.env && set +a && .venv/bin/python /mnt/c/Users/ninja/OneDrive/Documents/Yatin/Projects/parakh/tools/calibrate_eval/run_text_sim.py --model <id> --config /mnt/c/Users/ninja/OneDrive/Documents/Yatin/Projects/parakh/tools/calibrate_eval/text_sim_config.json --out ~/calibrate-eval/out-1`
+Run: `cd ~/calibrate-eval && set -a && . ./.env && set +a && .venv/bin/python /mnt/c/path/to/parakh/tools/calibrate_eval/run_text_sim.py --model <id> --config /mnt/c/path/to/parakh/tools/calibrate_eval/text_sim_config.json --out ~/calibrate-eval/out-1`
 Expected: Calibrate prints a transcript and the `booked_correctly` result. Exit code 0. On a 402 or 429, record the exact error line and stop. Do not buy credits.
 
 - [ ] **Step 9: Record results** in `docs/research/2026-11-15-calibrate-analysis.md`
