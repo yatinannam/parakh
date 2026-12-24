@@ -6,121 +6,44 @@
 
 A test harness for voice agents that serve Indian callers: Hinglish, Kannada-English and Tamil-English code-mixing, phone-quality audio and interruptions.
 
-Voice agents built for Indian callers break in ways that generic tests do not show. Callers mix Hindi, Kannada or Tamil with English in one sentence, they call over narrowband phone lines, and they cut in. Generic scoring also misreports what does work: an agent whose speech-to-text writes a correct Hinglish turn in Devanagari gets a word error rate of 100 % against a Roman-script reference. Parakh plays a scripted synthetic caller to an agent in real time, records both directions, and measures response latency and script-tolerant recognition accuracy on the agent's own transcript. Five telephone-line presets (band-limited 8 kHz G.711 mu-law audio, babble and street-like noise, packet loss, clipping) degrade the caller's audio the way a phone line does, a scheduled barge-in tests whether the agent stops talking when the caller cuts in, and a comparison page shows how the agent degrades from a clean line to a bad one. It runs on a CPU-only laptop and uses free API tiers only.
+Voice agents built for Indian callers break in ways that generic tests do not show. Callers mix Hindi, Kannada or Tamil with English in one sentence, they call over narrowband phone lines, and they cut in. Generic scoring also misreports what does work: an agent whose speech-to-text writes a correct Hinglish turn in Devanagari gets a word error rate of about 100 % against a Roman-script reference. Parakh plays a scripted synthetic caller to an agent in real time over a simulated phone line, records both directions, and scores the call. It runs on a CPU-only laptop and uses free API tiers only.
 
-## Results from the first run
+![Parakh comparison page: one Hinglish booking call under five phone-line presets](docs/images/compare.png)
 
-One call to the Pipecat clinic test agent in this repository, scenario `clinic-book-hinglish-01`, preset `clean`. Run `6b5d9138` on 2026-11-17, Parakh `63add5c`.
+*One Hinglish booking call against the clinic test agent, from a clean line to a bad one. Loose WER accepts either script; strict WER does not. The task fails in every column, because the agent booked wrong details or nothing.*
 
-| Metric | Value |
+## What Parakh measures
+
+| Measure | How |
 |---|---|
-| Status | `completed`, exit code 0 |
-| Caller turns | 4 of 4 played and answered |
-| Response latency p50 / p95 | 4808 ms / 6769 ms |
-| Strict WER (conversation) | 100.0 % |
-| Loose WER (conversation, headline) | 16.7 % |
-| Loose CER | 7.6 % |
-| Caller send jitter p99 | 19.1 ms (limit 30 ms) |
+| Recognition accuracy | Word error rate on the agent's own transcript of the caller, strict and script-tolerant (Devanagari, Kannada or Tamil script against Roman, number words against digits, spelling variants). |
+| Response latency | Per turn, from the caller's speech end to the agent's first audible audio: p50, p90, p95 and max. |
+| Interruptions | How long the agent keeps talking after the caller cuts in, whether it yields at all, and false barge-ins. |
+| Task success | The appointment the agent really booked in a mock hospital system, compared with the one the caller asked for. |
+| Conversation quality | An advisory LLM judge: understanding, language match, interruption handling, task progress, politeness. |
 
-These numbers come from one run of one scenario on a CPU-only laptop (Intel Core Ultra 5 225U, 16 GB RAM, Windows 11) against free tiers. The agent used Groq `whisper-large-v3-turbo` (language `hi`), Groq `openai/gpt-oss-20b` and edge-tts `en-IN-NeerjaNeural` on Pipecat 1.16.0; the caller voice was edge-tts `hi-IN-SwaraNeural`. They show what Parakh measures. They are not a benchmark of any provider. The agent's own time to first byte per Groq request was 0.1 to 0.6 s, while end-to-end latency per turn was 2.7 to 6.8 s, so most of the latency sat outside the Groq requests.
+Each call runs under one of five presets, from `clean` to `bad_line`, and every result is written as JSON and as a self-contained HTML report ([example](docs/images/report.png)).
 
-Strict WER is 100 % because the agent's Whisper writes Hinglish in Devanagari and the references are Roman. Loose WER recovers most of it. Turn 3 in `report.html`:
+## Comparison run
 
-```
-Turn 3  latency 3248 ms, strict WER 140.0%, loose WER 0.0%
-Said: Haan, mera number hai nine eight four five, zero one two, three four five.
-Reference: haan mera number hai 9845012345
-Heard: हाँ, मेरा नमबर है 9845 012 345
-Agent replied: आपका फोन नंबर 9845012345 है, सही है?
-```
+The clinic test agent ran with two speech-to-text setups: Groq's hosted `whisper-large-v3-turbo`, and faster-whisper `small` on the laptop's CPU. Everything else was the same. Four Hinglish scenarios ran once under each preset:
 
-Under strict WER every Devanagari word misses its Roman reference, and Whisper wrote the phone number as three groups, so strict WER is 7 errors over 5 reference words. The normaliser turns the reference into `han mera number hai 9845012345` and the transcript into `han mera namabar hai 9845012345`; `number` and `namabar` match on their consonant skeleton `nmbr`, so loose WER is 0.
+| Preset | Groq Whisper: completed | Loose WER | Latency p50 | Local Whisper: completed | Loose WER | Latency p50 |
+|---|---|---|---|---|---|---|
+| `clean` | 4 of 4 | 2.5 % | 3.8 s | 4 of 4 | 32.1 % | 4.5 s |
+| `phone` | 3 of 4 | 6.9 % | 3.1 s | 4 of 4 | 37.9 % | 5.4 s |
+| `phone_lossy` | 3 of 4 | 17.0 % | 2.9 s | 4 of 4 | 42.4 % | 5.8 s |
+| `phone_noisy` | 2 of 4 | 90.5 % | 3.5 s | 1 of 4 | 66.7 % | 7.3 s |
+| `bad_line` | 1 of 4 | 97.1 % | 8.7 s | 3 of 4 | 99.5 % | 5.2 s |
 
-WER cannot see whether the call achieved its goal. The caller asked for half past ten ("saadhe das baje"); the agent booked 11:00 and, while reading the right phone number back to the caller, stored a different one (from the agent's tool-call log). The deterministic end-state check, built in M4, catches this. The full run log is in the [M1 runbook](docs/runbooks/run-m1.md#the-first-real-run-turn-by-turn).
+- **The phone line matters more as it gets worse.** With Groq, loose WER goes from 2.5 % on a clean line to 17.0 % with 3 % packet loss. On `bad_line` neither setup recognises the caller.
+- **Background voices stop this agent.** Under `phone_noisy`, 8 of 12 calls across all languages ended before the caller's first turn, because the agent's voice detection takes the babble for speech.
+- **The agent almost never books the right appointment.** One of 58 calls passed the end-state check. Seven booked wrong details, and the rest booked nothing. The scripted caller cannot adapt, so this rate is partly the script's doing.
+- **Slow speech-to-text makes the agent interrupt itself.** 26 of 28 local calls have false barge-ins, against 6 of 30 with Groq.
 
-## Results under degradation (M2)
+Loose WER is the mean over completed calls, so rows with few completed calls compare different scenarios. Each cell is one run per scenario. The figures describe one agent on one laptop against free tiers, not any provider.
 
-The same clinic agent, run through all five presets in batches of back-to-back calls ([M2 runbook](docs/runbooks/run-m2.md)). Loose WER and latency p50 for the booking scenario `clinic-book-hinglish-01`, from batch `cb4a98c6` on 2026-11-21 (Parakh `35afb4a`), with the `clean` baseline from batch `7eb38dc8`, where that preset completed:
-
-| Preset | Status | Loose WER | Latency p50 |
-|---|---|---|---|
-| `clean` (batch `7eb38dc8`) | `completed` | 16.7 % | 4196 ms |
-| `phone` | `completed` | 20.0 % | 2811 ms |
-| `phone_noisy` | `turn_timeout`, no caller turn reached | n/a | n/a |
-| `phone_lossy` | `completed` | 30.0 % | 3200 ms |
-| `bad_line` | `completed` | 100.0 % | 2878 ms |
-
-- **Narrowband audio costs little; loss costs more; a bad line breaks recognition.** `phone` and `phone_lossy` keep loose WER at 20 to 30 %. Under `bad_line` the agent's Groq Whisper returns Devanagari that has little to do with the caller (loose WER 100.0 % and 103.3 % in the two batches), while latency stays near clean: the agent answers fast and wrongly.
-- **Babble stops this agent.** Under `phone_noisy` its Silero VAD takes the babble for speech within about 0.5 s of connecting, interrupts its own greeting and never decides the caller has finished. All three `phone_noisy` runs ended `turn_timeout` with one false barge-in each. Parakh reports this as a finding about the agent's turn detection, not as a harness fault.
-- **Barge-in works.** In `clinic-bargein-hinglish-01` (batch `e4935d41`) the caller cut in 1200 ms into the agent's reply. The agent stopped in 362 ms on `clean` and 419 ms on `phone`, both through Pipecat's interruption frame, with no false barge-ins; loose WER was 10.0 % and 3.3 %.
-- **Variation between runs is large.** The same preset completed in one batch and timed out in the next, once on an empty LLM reply and once on a reply that needed two tool calls and took about 9 s. Compare batches, not single runs. Seven runs used 54 STT and 63 LLM requests, with no rate-limit error.
-
-The two WER figures differ because the final normaliser has rules learned from these transcripts, and the slow-caller scenario had its references fixed after the run. The 6.3 % figure uses both, so it is optimistic for these exact transcripts; the 10.9 % figure is what the normaliser of the time scored.
-
-These numbers come from one agent on one laptop against free tiers; they show what Parakh measures and are not a benchmark of any provider.
-
-## Results from the Hinglish pack (M3a)
-
-All 14 scenarios of [`scenarios/hinglish/`](scenarios/hinglish/) ran against the same clinic agent under `clean`, with the advisory judge on, on 2026-11-23. The [M3a runbook](docs/runbooks/run-m3a.md) has the per-run table, the calibration and the run log.
-
-| Measure | Value |
-|---|---|
-| Scenarios completed under `clean` | 14 of 14 |
-| Mean loose WER | 6.3 % rescored with the final normaliser (range 0 to 21 %); 10.9 % as run |
-| Strict WER | about 100 %, except the Devanagari scenario (9.5 %) and the English-heavy one (42.9 %) |
-| Judge task progress (1 to 5) | 1 or 2 on 12 of 14 calls; 5 only on the Devanagari scenario |
-| Under `phone` (4 scenarios) | Devanagari 9.5 %, Hindi numbers 7.4 %, unknown doctor 6.9 %, English-heavy 80.0 % |
-| Agent LLM use | 811 tokens per request (88,430 tokens over 109 requests) |
-| Judge use | 20 judged runs, 21,319 tokens, 1 attempt each, no fallback |
-| HTTP 429 or 402 | none |
-
-- **Recognition is not the weak part; the agent's handling is.** Loose WER is low, yet the agent rarely finishes a booking correctly. Whisper writes `साढ़े` as `साधे`, and the agent's LLM books "साधे 11" as 11:00 instead of 11:30. Whisper also splits, drops or repeats phone digits, and the agent then asks again until the call ends. It books without reading the details back in 12 of 14 calls. WER alone cannot show this; the judge's flags `wrong_details`, `repeated_question` and `no_confirmation` do.
-- **The caller can talk over the agent.** The agent's TTS splits a reply at `डॉ.` and the next sentence takes over 800 ms to synthesise, so the 800 ms end-of-turn rule fires mid-reply (EC-88).
-- **An English-heavy caller breaks on a phone line.** With Whisper language `hi`, band-limited English comes back as Devanagari phonetics, and loose WER under `phone` is 80.0 % (EC-91).
-- **The agent's reset works.** A `phone_lossy` call right after a `phone_noisy` call had a clean first turn and no false barge-in (EC-84).
-- **The judge agrees with a hand check.** On 10 calls it was within 1 point of the controller's own scores on every item, and never lowered language match for a Hinglish reply. Yatin left the calibration check to Claude's recommendation, and the table was accepted on 2026-12-09. A re-ask that day moved single scores by up to 2 points, so compare runs on mean scores, not on one call.
-
-These numbers come from one agent on one laptop against free tiers. They show what Parakh measures and are not a benchmark of any provider.
-
-## Results from Kannada-English and Tamil-English (M3b)
-
-The packs [`scenarios/kannada_en/`](scenarios/kannada_en/) and [`scenarios/tamil_en/`](scenarios/tamil_en/) have six scenarios each. They ran under `clean` on 2026-11-25 against the clinic agent with the matching language profile ([M3b runbook](docs/runbooks/run-m3b.md)).
-
-| Measure | Kannada-English | Tamil-English |
-|---|---|---|
-| Scenarios completed | 6 of 6, one after a re-run | 6 of 6, one after a re-run |
-| Mean loose WER, rescored with the final normaliser | 51.7 % (58.0 % as run) | 43.8 % (49.8 % as run) |
-| English-heavy caller | 13.8 % | 22.2 % |
-| Turns left out because Whisper wrote them in Urdu or Arabic script | 2 of 24 | 7 of 24 |
-| Agent LLM use | 44 requests, 36,707 tokens | 47 requests, 43,119 tokens |
-
-- **Recognition is the bottleneck.** The Hinglish pack scored 6.3 %. Word alignment shows that most Kannada and Tamil errors are words Whisper misheard ("Allah Allah, hat again Allah" for "illa illa, hattu gante alla"), not spellings the normaliser missed.
-- **Script drift silenced the agent.** Whisper wrote some goodbyes in Urdu script, the agent's LLM replied in that script, and the Kannada and Tamil voices cannot read it, so the agent went silent (EC-92). A prompt rule now keeps replies in the scripts the voice reads; both affected scenarios then completed.
-- **The Tamil figure covers fewer turns.** Turns in Urdu or Arabic script are left out of loose WER and listed in the report, so compare the packs together with that count.
-- **The judge's rubric needs a Kannada and Tamil sentence.** In a spot check of 8 calls it marked down a Tamil reply in the caller's own language, and scored English replies to callers who used English words below its own rubric. A `judge-v2` rubric that extended the Hinglish sentence to Kannada and Tamil was tried on 2026-12-09 and not adopted: it scored those 8 calls no closer to the hand check.
-
-## Real recordings (M3b)
-
-Synthetic caller audio is cleaner than real speech, so Parakh can also play your own voice reading the scripted lines ([`record-real.md`](docs/runbooks/record-real.md)). Save one file per turn as `data/real/<scenario_id>/turn-01.m4a` (any format ffmpeg reads), check the clips, start the agent with local speech recognition, and run with `--real`:
-
-```
-uv run parakh recordings status scenarios/hinglish/clinic-book-hinglish-01.yaml
-uv run --group agent python -m agents.clinic_agent --profile hi --stt local --port 8765
-uv run parakh run scenarios/hinglish/clinic-book-hinglish-01.yaml --agent ws://127.0.0.1:8765 --real
-```
-
-The audio never leaves the machine:
-- `--real` accepts only an agent URL on `127.0.0.1`, `localhost` or `::1`. It refuses redirects and checks that the connected peer is a loopback address.
-- Parakh sends silence until the agent reports a local speech-to-text model (`stt_model` starting `local:`). An agent that reports another model, or none within 5 s, ends the run `real_data_refused` (exit 2) before any recorded frame is sent.
-- The judge is skipped, and `data/real/` and `runs/` are gitignored.
-- The agent's own LLM (Groq, for the clinic agent) still receives the text transcript of what you said. Record only the scripted line, in a room with no other voices.
-- Never run `--real` through a port forward, which makes a remote agent look local.
-
-The author recorded 4 Hinglish scenarios (16 clips) on 2026-11-26. All 8 runs, under `clean` and `phone`, completed through the local-STT agent, with no Groq speech-to-text request in the agent logs. Through the same agent, real speech scored 61.3 % mean loose WER against 33.8 % for the synthetic caller. The local `small` model is itself far weaker than Groq's Whisper, so these figures measure it as much as the speech.
-
-## Indic Parler-TTS (not adopted)
-
-edge-tts is the only caller voice engine so far, and its audio terms are unclear, so the public scenario pack ships text, not audio. [Indic Parler-TTS](https://huggingface.co/ai4bharat/indic-parler-tts) (Apache-2.0) could supply publishable audio and an offline fallback. [`tools/parler_bench/`](tools/parler_bench/README.md) benchmarks it on the CPU in its own uv project, so torch never enters Parakh's lock or CI. Parler is adopted only if it reaches a real-time factor of 10 or less, a peak memory of 6 GB or less, and a loose WER of 25 % or less in each of Hindi, Kannada and Tamil when Groq Whisper transcribes its clips (D21). The model is gated with automatic approval, so it needs a free Hugging Face read token (`HF_TOKEN`, see the [API keys runbook](docs/runbooks/api-keys.md)). The benchmark ran on 2026-12-09, and Parler was not adopted. Speed (a real-time factor of 5.05) and memory (4.2 GB at peak) pass, and so do Hindi (12.5 %) and Tamil (21 %), but Kannada scores 39 % loose WER ([research note](docs/research/2026-12-09-parler-benchmark.md)). edge-tts stays the only synthetic engine, so the pack still ships text, not audio.
+The [results page](docs/results/README.md) has the Kannada and Tamil tables, every earlier result and the caveats. The [M5 runbook](docs/runbooks/run-m5.md) lists every run.
 
 ## Quick start
 
@@ -158,10 +81,13 @@ uv run parakh run scenarios/hinglish/clinic-book-hinglish-01.yaml --agent ws://1
 ```
 
 ```
-run dir: runs\6b5d9138
+run dir: runs\bf56a59f
 status: completed
-latency p50/p95: 4808 / 6769 ms
-loose WER: 16.7%
+latency p50/p95: 3278 / 4936 ms
+loose WER: 3.3%
+warning: task success not scored: no HMS (--hms)
+task: not scored
+judge: ok, mean 2.5 (groq openai/gpt-oss-120b)
 ```
 
 Open the report: `start runs\<id>\report.html` on Windows, `xdg-open runs/<id>/report.html` on Linux. The run directory also holds `report.json`, `events.jsonl` and the two audio tracks `caller.wav` and `agent.wav`, which start at the same instant. `runs/` is gitignored. The [M1 runbook](docs/runbooks/run-m1.md) covers the Groq budget, troubleshooting and how to read the report.
@@ -189,6 +115,18 @@ uv run --group agent python -m agents.clinic_agent --port 8765 --hms http://127.
 uv run parakh run scenarios/hinglish --agent ws://127.0.0.1:8765 --hms http://127.0.0.1:8770
 ```
 
+**Free-tier limits.** Groq changes its free limits without notice. On 2026-12-23 it allowed 100 requests a day for each model this project uses, refilled at one request every 14 minutes. One call against the clinic agent takes about 8 LLM requests and about as many speech-to-text requests, so plan on about 12 calls a day. `parakh budget` estimates a batch before you run it. A run that hits the limit ends `rate_limited`, and `--resume` finishes the batch later.
+
+## Scenario pack
+
+[`scenarios/`](scenarios/README.md) holds 26 synthetic clinic-booking calls: 14 Hinglish, 6 Kannada-English and 6 Tamil-English. They cover plain bookings, a second doctor, spoken corrections, "double" and "triple" digits, phone numbers in Hindi, Kannada and Tamil number words, native-script lines, English-heavy callers, fast and slow callers, barge-ins, out-of-hours requests and a doctor the clinic does not have. Each scenario states its goal and the appointment the call should produce. The [index](scenarios/README.md) lists every scenario.
+
+The pack is text, seeds and build instructions, under MIT. It ships no audio, because the terms for redistributing edge-tts audio are unclear; `uv run parakh tts build scenarios` builds the audio locally. Each release attaches the pack as `parakh-scenarios-<version>.zip`.
+
+Run a pack in batches of 4 or 5 scenarios. `--resume runs/<batch_id>` skips every (scenario, preset) pair that already completed and runs the rest, for example after `rate_limited`, Ctrl+C or a laptop that slept mid-call. `parakh compare <run dir>... --out <dir>` joins runs from several batches in one page.
+
+**Your own voice.** Synthetic caller audio is cleaner than real speech, so Parakh can also play recordings of you reading the scripted lines, with `--real`. That audio never leaves the machine: Parakh sends it only to an agent on this machine that proves it uses local speech-to-text, and the judge is skipped. The [real recordings runbook](docs/runbooks/record-real.md) has the steps and the privacy rules.
+
 ## Degradation presets and barge-in
 
 Each preset adds one factor to the one before it. The seed is the sha256 of the scenario id and the preset, so a rerun degrades the same way.
@@ -213,23 +151,9 @@ To hear a preset on one clip: `uv run parakh degrade clip.wav --preset bad_line`
 
 **Comparison page.** `compare.html` has one table per scenario with a column per preset (status, strict and loose WER, latency p50 and p95, stop latency, did-not-yield count, false barge-ins and a link to the run's report) and bar charts of loose WER and latency p50 by preset. It is rewritten after every run of a batch, so a stopped batch still leaves a page. `compare.json` holds the same numbers.
 
-## Scenario packs
+## Task success
 
-[`scenarios/hinglish/`](scenarios/hinglish/) holds 14 synthetic clinic-booking scenarios that share one frozen clock (`2026-11-19T10:00:00+05:30`, so "kal" is 2026-11-20). Each has a `goal`, which the judge reads. They cover the M1 baseline and the M2 barge-in scenario (turns frozen), a second doctor, out-of-hours and slot queries, a spoken correction, "double" and "triple" digits, phone numbers in Hindi number words, an English-heavy caller, a Devanagari script, a barge-in that corrects the time, fast (+25 %) and slow (-20 %) callers with fillers, and a request for a doctor the clinic does not have. The runbook lists each scenario with its voice and purpose.
-
-```
-uv run parakh run scenarios/hinglish --agent ws://127.0.0.1:8765 --preset clean
-```
-
-A full pack batch takes about 20 to 25 minutes and an estimated 155,700 agent LLM tokens per preset (measured about 88,000 over 15 clean runs), against the agent model's 200,000 a day. On the development laptop a command that long can be killed when memory runs low, so run the pack in batches of 4 or 5 scenarios and join them with `parakh compare <run dir>... --out runs/m3a-pack`, or resume a stopped batch:
-
-```
-uv run parakh run scenarios/hinglish --agent ws://127.0.0.1:8765 --preset clean --resume runs/<batch_id>
-```
-
-`--resume` skips every (scenario, preset) pair that already has a `completed` report in that batch and runs the rest. The comparison page shows the newest report per pair. Use it after a run ends `rate_limited` (the agent reported a Groq 429), after Ctrl+C, or after the laptop slept mid-call.
-
-[`scenarios/kannada_en/`](scenarios/kannada_en/) and [`scenarios/tamil_en/`](scenarios/tamil_en/) hold six scenarios each (M3b), with the same clinic and clock: a booking, a second doctor for a son, a barge-in that corrects the time, the phone number in Kannada or Tamil number words, the caller's lines in Kannada or Tamil script, and an English-heavy caller. Run each against an agent with the matching `--profile`. Every scenario has its own phone number, except the two original Hinglish scenarios (M1 and M2), which share one.
+The judge rates a call, but only the end state shows whether the booking happened. With `--hms`, Parakh resets a mock HMS before each call and compares its final state with the scenario's `expect` (doctor, date, time and phone, normalised) after it. The result is `pass`, `fail` or `error`, with a diff of `missing:`, `closest:` and `extra:` lines, and it appears in `report.json`, `report.html` and the comparison page. Only the final state counts, so a booking that is cancelled and rebooked passes. Without `--hms`, task success is not scored.
 
 ## LLM judge (advisory)
 
@@ -246,12 +170,6 @@ Parakh asks an LLM to rate each call, because WER and latency cannot show whethe
 
 `parakh run` judges by default; pass `--no-judge` to skip it. `parakh judge <run dir>...` rates finished runs, or re-rates them after a rubric change (`--force` ignores the cache). It exits 2 when any report ends `judge_error` or `rate_limited`.
 
-## Task success (M4)
-
-The judge rates a call, but only the end state shows whether the booking happened. With `--hms`, Parakh resets a mock HMS before each call and compares its final state with the scenario's `expect` (doctor, date, time and phone, normalised) after it. The result is `pass`, `fail` or `error`, with a diff of `missing:`, `closest:` and `extra:` lines, and it appears in `report.json`, `report.html` and the comparison page. Only the final state counts, so a booking that is cancelled and rebooked passes. Without `--hms`, task success is not scored.
-
-First pack run (2026-12-09, 14 Hinglish scenarios under `clean`): task success **1 of 14**, and only the Devanagari scenario passed. Five calls booked a wrong slot, a wrong date or a phone number the caller never gave, and in 8 calls nothing was booked. The scripted caller cannot adapt to the agent, so a low rate is the ceiling of a fixed script, not a harness fault. See the [M4 runbook](docs/runbooks/run-m4.md).
-
 ## CLI reference
 
 | Command | What it does | Options |
@@ -262,6 +180,7 @@ First pack run (2026-12-09, 14 Hinglish scenarios under `clean`): task success *
 | `parakh heavy run OWNER -- CMD...` | Runs a command while holding the heavy-model lock, so Parler and Whisper never load together. Exits with the command's code, or 2 when the lock is held (the message names the holder and its PID). | |
 | `parakh degrade CLIP --preset P` | Degrades one 16-bit mono WAV with a preset and writes `<clip>.<preset>.wav`; prints the SNR, lost frames and clipped samples. | `--preset` (required). `--out` output path. `--rate` output sample rate (default 16000). `--seed` (default 0). `--cache-dir` (default `.cache/tts`). |
 | `parakh compare RUN_DIR...` | Builds `compare.html` and `compare.json` from existing run directories, for example to join runs from several batches. | `--out` directory for the page (default: the common parent of the run directories). |
+| `parakh summary PATH...` | Aggregates finished runs by agent setup, scenario language and preset, and writes `summary.json` and `summary.md`: completed runs, mean loose WER, pooled latency p50 and p95, stop latency, task passes and judge mean. Finds every `report.json` under each path and uses the newest per scenario, preset and setup. | `--out` directory (required). |
 | `parakh judge RUN_DIR...` | Rates finished runs with the advisory judge, then rewrites `report.json` and `report.html`. Exits 2 when any report ends `judge_error` or `rate_limited`. | `--force` asks again even when a verdict is cached. |
 | `parakh rescore RUN_DIR...` | Recomputes WER from each run's stored transcripts and the scenarios' current references, then rewrites `report.json` and `report.html`. Prints `<run_dir>: loose WER <old> -> <new>`. Exits 2 on an unreadable report or a scenario id not found. | `--scenarios DIR` (default `scenarios/`, searched recursively by `id`). |
 | `parakh tts build PATH...` | Synthesises and caches the caller audio for scenario files or directories, and prints how many clips were built or cached. | `--cache-dir` (default `.cache/tts`). |
@@ -281,41 +200,18 @@ Exit codes of `parakh run`; a batch exits with the highest code of its runs. Eve
 
 Errors found before a call starts (unknown preset, a URL that is not ws:// or wss://, an invalid scenario, ffmpeg missing, caller audio that edge-tts cannot synthesise or ffmpeg cannot decode) print a message without a traceback, write no run directory and exit 2. `tts build` exits 2 the same way for an invalid scenario, a synthesis or decode failure and a missing ffmpeg, and `report` for a `report.json` that is missing, not UTF-8 or not a valid report.
 
+## Scenario format
+
+A scenario is a YAML file: the caller's voice and turns, a reference transcript for each turn, optional barge-in points, a frozen clock, and the appointment the call should produce. pydantic validates it. [Scenario format](docs/scenario-format.md) shows a complete example and describes every field.
+
 ## How the measurement works
 
-**Real-time pacer.** For the whole call the caller sends one 20 ms frame every 20 ms: caller speech during a turn, silence between turns, as on a real line. The k-th frame targets `t0 + k * 20 ms` on `time.perf_counter_ns()`; a late tick sends at once and never shifts the schedule, because asyncio timers on Windows are about 15.6 ms coarse and relative sleeps drift. The lateness of every tick is recorded, and a run whose p99 lateness exceeds 30 ms is marked `timing_unreliable` and exits 2. The recorder writes `events.jsonl` from its own thread, so a stalled disk write cannot delay a frame.
+- **Real time.** The caller sends one 20 ms frame every 20 ms for the whole call, on absolute deadlines. A run that cannot keep that pace is marked `timing_unreliable`.
+- **Playback clock.** Agents send speech faster than real time, so Parakh models a phone speaker and decides when the agent is really speaking. Turn-taking, barge-in timing and stop latency use that clock.
+- **The agent's own transcript.** WER is scored on what the agent says it heard, never on Parakh's own speech-to-text. If the agent exposes no transcript, WER is null.
+- **Script-tolerant normaliser.** Reference and transcript are romanised, number words become digits, and words match on a loose phonetic key. Golden files pin which words must and must not match, with known gaps listed.
 
-**Virtual playback clock.** Agents often send speech faster than real time. Parakh models a phone speaker: each agent frame starts playing at the later of its arrival and the end of the previous frame, so `playback_end = max(playback_end, arrival) + duration`. "The agent is speaking" means the clock has not yet reached the playback end of the last frame above -45 dBFS. A silent frame that arrives behind queued audio is not placed, so streamed silence never pushes later speech back, and an agent that streams silence between replies is not speaking. When the agent sends an interruption frame, the queue is flushed and the agent track is cut there. The clock also records each reply's onset: the playback start of its current run of loud audio, where a gap above 200 ms starts a new run.
-
-**Turn-taking.** With `agent_speaks_first`, the caller waits for the agent's greeting. The next caller turn starts once the agent is quiet on the playback clock and either it has sent RTVI `bot-stopped-speaking` or 800 ms have passed since its last audio above -45 dBFS ended. A caller-first scenario starts after 1000 ms with no agent audio. No agent audio within `response_timeout_s` (default 8 s) of a wait starting ends the call as `turn_timeout`; `call_timeout_s` (default 180 s) bounds the whole call. Agent audio during a caller turn does not interrupt it. A turn with `barge_in` is the exception: it starts once the agent is speaking and the playback clock has reached the reply onset plus `after_agent_ms`.
-
-**Latency.** Per turn: the arrival time of the first agent audio frame above -45 dBFS after the caller's speech end and before the next caller turn, minus the caller's speech end. Speech end is the send time of the frame that holds the clip's `speech_end_ms` (measured on the clean clip at -45 dBFS), not the end of trailing silence. The report gives p50, p90, p95 and max, and lists the agent's own TTFB metrics per turn when it sends them. For a barge-in turn, latency counts from the moment the agent yielded (see above), and a turn where the agent never yielded has none.
-
-**WER on the agent's own transcript.** Parakh scores what the agent heard: its final transcriptions of the caller (RTVI messages or Pipecat transcription frames), grouped into turns by time window. If the agent exposes no transcript, WER is null with a reason; Parakh never substitutes its own speech-to-text. If it exposes one but heard nothing in a turn the caller played, that turn's WER is 100 % (EC-46). Pipecat 1.16 sends each transcript twice (`user-input` and the deprecated `user-transcription`) and repeats bot output segments; Parakh records each once and logs the repeat as an `rtvi_repeat` event. The headline is conversation-level loose WER over all turns, so a VAD that splits or merges turns does not distort it; per-turn WER is a diagnostic.
-
-- **Strict WER**: jiwer on NFC text, lowercased, punctuation stripped.
-- **Loose WER**: Parakh's own Levenshtein over normalised tokens. Two tokens match when their loose keys are equal, or, for words, when their consonant skeletons are equal (three or more consonants) and their lengths differ by at most 2. Numbers must match exactly. **Loose CER** is the same over the characters of the normalised text.
-
-**Script-tolerant normaliser**, applied to reference and hypothesis alike, in this order:
-
-1. Unicode NFC; remove zero-width joiners and non-joiners; flag Perso-Arabic script as `script_unsupported`.
-2. Devanagari to Roman with `indic-transliteration` (ITRANS), word by word. Candra o (`ॉ`, `ऑ`) is read as `ो`, `ओ` first, so `डॉक्टर` gives `doktar`. Anusvara and chandrabindu become `n`, or `m` before p, b and m, so `मैं` gives `main`. The inherent final schwa is dropped when ITRANS ends a word in a short `a` after a consonant, so `कल` gives `kal`.
-3. Lowercase, keep only `a-z` and `0-9`, split into tokens.
-4. Number words to digits, looked up by loose key: English words, "X hundred [and] Y", "double" and "triple", Hindi words for 0 to 100 (except 13 and 60, which collide with `tera` and `साथ`), "sau", Devanagari numerals, and "oh" as 0 between digits; then adjacent digit tokens are joined, so a phone number in groups becomes one token. Fillers (`um`, `uh`, `hm`, `अम`, `उम`, `हम्म`) are dropped on both sides.
-5. Loose phonetic key for words: `c` (not before h) to `k`, `ph` to `f`, `w` to `v`, `q` to `k`, `z` to `j`, final `ov` to `o`, `ee` to `i`, `oo` to `u`, double letters to single (`aa` to `a`), `y` dropped only between two different vowels, a final `h` after a vowel dropped only in words of 4 or more letters; then a variant table grown from observed Whisper spellings (`nahin` and `nai` to `nahi`, `men` and `me` to `mein`, `yeh` to `ye`). The table never merges two common words: `main` and `mein`, `कह` and `का`, `बताया` and `बता` stay distinct. Urdu-script turns are listed and left out of loose WER.
-
-Two worked examples, both checked against the current code:
-
-| Input | Steps | Tokens |
-|---|---|---|
-| `हाँ` (Whisper) | ITRANS `hA.N`; chandrabindu to `n`: `hAn`; lowercase | `han` |
-| `haan` (reference) | double `aa` to `a` | `han` |
-| `nine eight four five, zero one two, three four five` (reference) | number words to digits, then joined | `9845012345` |
-| `9845 012 345` (Whisper) | adjacent digit groups joined | `9845012345` |
-
-The normaliser has a golden file of 269 pairs: 200 that must match (Hinglish, loanwords, variants, numbers), 55 that must not, and 14 known gaps kept as strict expected failures ([`tests/golden/normalizer_pairs.yaml`](tests/golden/normalizer_pairs.yaml)). Hypothesis property tests check that normalising twice gives the same result, that tokens are ASCII, and that matching is reflexive and symmetric. Spec [section 6.7](docs/superpowers/specs/2026-11-15-parakh-design.md#67-scoring) gives the full rules.
-
-**Kannada-English and Tamil-English (M3b).** The normaliser takes the scenario language. The script of each word picks its romaniser: Devanagari and Kannada go through ITRANS, and Tamil through Parakh's own table, because `indic-transliteration` writes எனக்கு as `èனghghu`. Tamil script does not mark voicing, so the Tamil table voices a stop by context (ம்ப `mb`, a single க between vowels `g`), and `ta-en` collapses `b`/`p`, `d`/`t` and `g`/`k` in the loose key while keeping the dental and retroflex stops and ழ and ல apart. Each language has its own number words (Kannada and Tamil 0 to 100 in both scripts, plus English) and its own variant table, and a word is never a number outside its language: `ondu` is 1 only in Kannada-English. Kannada and Tamil numerals become digits. For Latin, Devanagari and Urdu text the Hinglish output is unchanged token for token. The `ta-en` voicing collapse also merges English words that differ only in voicing (`do` and `to`), and Kannada merges its dental and retroflex stops; spec 6.7 lists these known merges. Two more golden files hold 163 Kannada and 181 Tamil entries, including 13 and 24 known gaps.
+[How the measurement works](docs/how-it-works.md) has the full rules and worked examples.
 
 ## Architecture
 
@@ -362,52 +258,24 @@ flowchart LR
 
 The agent runs as a separate process. Scoring runs after the call ends, so local models never compete with the live call for CPU. Because the transport is Pipecat's standard protobuf frame protocol, Parakh tests an unmodified Pipecat agent. The [knowledge graph](docs/kg/README.md) maps every component, decision, risk and document; the [design spec](docs/superpowers/specs/2026-11-15-parakh-design.md) has the details.
 
-## Scenario format
+## Coverage against Calibrate and `pipecat.evals`
 
-A scenario is a YAML file validated by pydantic. This is the booking scenario, [`scenarios/hinglish/clinic-book-hinglish-01.yaml`](scenarios/hinglish/clinic-book-hinglish-01.yaml):
+[Calibrate](https://github.com/ARTPARK-SAHAI-ORG/calibrate) (ARTPARK-SAHAI) is a Pipecat-based evaluation framework for text and voice agents. This table compares Parakh with Calibrate at commit `3cb4faa` (2026-11-30); the [coverage note](docs/research/2026-12-12-calibrate-coverage.md) gives the evidence for each row.
 
-```yaml
-schema_version: 1
-id: clinic-book-hinglish-01
-title: Book a follow-up with Dr. Rao (Hinglish)
-language: hi-en
-domain: clinic
-clock: "2026-11-19T10:00:00+05:30"
-agent_speaks_first: true
-goal: "A successful call books a follow-up with Dr. Rao for kal (2026-11-20) at 10:30 and confirms the phone number 9845012345."
-caller:
-  voice: hi-IN-SwaraNeural
-  rate: "+0%"
-hms_seed: seeds/clinic_basic.yaml
-expect:
-  hms:
-    appointments:
-      - { doctor_id: dr-rao, date: "2026-11-20", time: "10:30", patient_phone: "9845012345" }
-    exact_count: true
-turns:
-  - say: "Hello, mujhe Dr. Rao ke saath follow-up appointment chahiye."
-    ref: "hello mujhe doctor rao ke saath follow up appointment chahiye"
-  - say: "Kal subah, agar possible ho toh saadhe das baje."
-  - say: "Haan, mera number hai nine eight four five, zero one two, three four five."
-    ref: "haan mera number hai 9845012345"
-  - say: "Haan, sahi hai. Thank you, bye."
-limits: { max_turns: 12, response_timeout_s: 15, call_timeout_s: 180 }
-```
+| Capability | Parakh | Calibrate |
+|---|---|---|
+| Telephone channel (band-limit, 8 kHz, mu-law), packet loss, clipping | Yes | No |
+| Background noise | Synthetic noise and babble at a set, measured SNR | Recorded environments and Indian-language speakers at named loudness levels |
+| Script-tolerant code-mixed WER for external agents | Yes | No |
+| Languages of the simulated caller | Hinglish, Kannada-English, Tamil-English | English, Hindi, Kannada |
+| Task success from the agent's end state | Yes | LLM judges, including one for tool calls |
+| Latency of the agent under test | p50, p90, p95, max per turn, and barge-in stop latency | Mean per simulation |
+| Simulated caller | Scripted turns | LLM-driven personas that adapt to the agent |
+| Voice path on free tiers | Yes | Not as shipped |
 
-| Field | Meaning |
-|---|---|
-| `say` | Text the caller's TTS speaks, in the script the voice reads best. |
-| `ref` | Reference transcript for WER. Defaults to `say`. |
-| `clock` | Frozen "now" for the scenario, with a timezone offset. The clinic agent reads the same value from its own `config.yaml`, and with `run --hms` Parakh also sends it to the HMS on reset, so the HMS refuses past slots. |
-| `goal` | One sentence on what a successful call achieves. It goes to the judge and into the report. Optional. |
-| `hms_seed` | Path, relative to the working directory, of the seed file (doctors and their hours) that `run --hms` sends to the HMS on every reset. |
-| `expect` | The end state task success compares with: `expect.hms.appointments` (doctor, date, time and phone, normalised) and `exact_count` (when true, an extra booking fails the task). Needs `hms_seed`. |
-| `agent_speaks_first` | Wait for the agent's greeting (default `true`), or speak after 1 s of silence. |
-| `caller` | edge-tts voice, rate and pitch. |
-| `limits` | `max_turns` (at least 1), `response_timeout_s` (default 8; the Hinglish scenarios use 15, because a reply with two tool calls can take about 9 s) and `call_timeout_s` (finite, above 0). |
-| `barge_in` | On a turn: `{ after_agent_ms: N }` (N of 0 or more) starts the turn N ms into the agent's reply. |
+The two are complementary: Calibrate for adaptive personas and realistic rooms, Parakh for the phone line, code-mixed scoring and the end state. This is a clean-room relationship: Calibrate is licensed CC-BY-SA-4.0, and no Calibrate code is copied into this repository. `tools/calibrate_eval/` contains only MIT code that imports a separately installed copy of `calibrate-agent` inside WSL.
 
-[`scenarios/hinglish/clinic-bargein-hinglish-01.yaml`](scenarios/hinglish/clinic-bargein-hinglish-01.yaml) uses `barge_in: { after_agent_ms: 1200 }` on its second turn. All scenario content is synthetic: invented names, numbers and clinics.
+Pipecat 1.16 added `pipecat.evals`: scripted and simulated scenarios, a cached TTS user, an LLM judge, a suite runner, 40 ms paced user audio and `within_ms` latency budgets. It needs the bot to run Pipecat's eval transport and `EvalSerializer`, and it has no telephone degradation, no script-tolerant WER and no latency distributions. Parakh keeps its own call driver, which tests unmodified agents that serve Pipecat's standard protobuf serializer (decision D14). The two are complementary: `pipecat.evals` for behavioural checks, Parakh for the audio channel and Hinglish recognition ([note](docs/research/2026-11-16-pipecat-evals-note.md)).
 
 ## Status
 
@@ -419,7 +287,7 @@ limits: { max_turns: 12, response_timeout_s: 15, call_timeout_s: 180 }
 | M3a | Hinglish pack of 14 scenarios, normaliser hardened on 269 golden pairs, quota guard and resume, advisory LLM judge | Complete (2026-11-23) |
 | M3b | Kannada-English and Tamil-English scenarios, a small real-recording set, the Indic Parler-TTS benchmark, the heavy-model lock | Complete (2026-12-09); Parler benchmarked and not adopted (D21) |
 | M4 | Mock hospital management system and end-state adapter for deterministic task success; threshold flags; end-to-end CI workflow | Complete (2026-12-09). Hosted e2e runs skip because edge-tts refuses GitHub's runners, so the smoke plan runs on the laptop (D24) |
-| M5 | Public release: scenario pack, comparison run across presets and agent setups | Planned |
+| M5 | Public release: scenario pack, comparison run across presets and agent setups | In progress: built and reviewed; 58 of 60 comparison runs done, release 0.1.0 next |
 
 ## Repository layout
 
@@ -431,7 +299,7 @@ src/parakh/
   caller/              Call driver: pacer, playback clock, turn machine, recorder, caller line (degraded turns and noise bed), the real-data gate
   transport/           Pipecat protobuf codec, RTVI parsing, WebSocket connection, loopback checks
   score/               Latency, barge-in stop latency, script-tolerant normaliser (Devanagari, Kannada and Tamil romanisers, per-language numbers), strict and loose WER
-  report/              report.json model, report.html, the comparison page across presets, rescoring
+  report/              report.json model, report.html, the comparison page, the setup summary, rescoring
   judge/               Advisory LLM judge: prompt, strict scores, providers (judge.yaml), cache, fallback
   budget/              Groq usage estimate, the remote_call() guard, token bucket, daily counter and 429 backoff
   hms/                 Mock hospital management system: FastAPI app, in-memory SQLite store, seed loader (`parakh hms serve`)
@@ -440,7 +308,7 @@ src/parakh/
   audio.py             WAV, dBFS, resampling, framing, silence trim
   heavy.py             The heavy-model lock (Parler and Whisper never load together)
   run.py               One scored run and the exit code (batch.py: preflight and batch runs)
-  cli.py               Command-line interface (cli_report.py: compare, report, judge, rescore, recordings; cli_util.py: helpers)
+  cli.py               Command-line interface (cli_report.py: compare, summary, report, judge, rescore, recordings; cli_util.py: helpers)
 agents/clinic_agent/   Pipecat test agent: Silero VAD, Groq or local faster-whisper STT, Groq LLM, edge-tts; hi, kn and ta profiles
 scenarios/             The Hinglish (14), Kannada-English (6) and Tamil-English (6) packs
 seeds/                 HMS seed data (`clinic_basic.yaml`), sent to the HMS at the start of each run
@@ -448,7 +316,7 @@ data/real/             Your recordings of the caller turns; gitignored, never le
 tests/unit/            Unit tests; no network, no keys
 tests/integration/     Real-time calls against an in-process fake Pipecat agent
 tests/golden/          Normaliser pairs that must and must not match, per language
-tools/                 no_emoji, kg_render, check_keys, whisper_check, e2e_budget, e2e_tts_probe, e2e_check; calibrate_eval (WSL only); parler_bench (own uv project)
+tools/                 pack_index, build_pack, screenshot, no_emoji, kg_render, check_keys, whisper_check, e2e_budget, e2e_tts_probe, e2e_check; calibrate_eval (WSL only); parler_bench (own uv project)
 docs/                  Spec, plans, research, runbooks, reviews, knowledge graph
 .github/               CI workflow, the e2e workflow (manual and nightly, `main` only) and Dependabot config
 ```
@@ -480,13 +348,18 @@ CI runs on Ubuntu and Windows and installs ffmpeg. Unit and integration tests ne
 |---|---|
 | [docs/README.md](docs/README.md) | Index of all project documentation. |
 | [Design spec](docs/superpowers/specs/2026-11-15-parakh-design.md) | Goals, architecture, components, testing, CI, milestones, edge-case register, decisions. |
+| [How the measurement works](docs/how-it-works.md) | The pacer, the playback clock, turn-taking, latency, WER and the script-tolerant normaliser, with worked examples. |
+| [Scenario format](docs/scenario-format.md) | A complete scenario file and every field. |
+| [Results](docs/results/README.md) | Every published result, by milestone, and the comparison run. |
 | [M1 runbook](docs/runbooks/run-m1.md) | Running the agent and the scenario, reading the report, troubleshooting, the run log. |
 | [M2 runbook](docs/runbooks/run-m2.md) | The five presets, batch runs, the comparison page, what the M2 runs showed, Groq requests per run, troubleshooting, the run log. |
 | [M3a runbook](docs/runbooks/run-m3a.md) | The Hinglish pack, the judge, resume, measured Groq use, what the M3a runs showed, judge calibration, the run log. |
 | [M3b runbook](docs/runbooks/run-m3b.md) | The Kannada-English and Tamil-English packs, agent profiles, what the runs showed, the judge spot check, real recordings against synthetic runs, local STT speed, the run log. |
 | [M4 runbook](docs/runbooks/run-m4.md) | The mock HMS, the agent with `--hms`, task success, thresholds, the e2e workflow, the first pack run, troubleshooting, the run log. |
+| [M5 runbook](docs/runbooks/run-m5.md) | The comparison run: scenarios, schedule, per-run table, findings. |
 | [Real recordings runbook](docs/runbooks/record-real.md) | Recording your own voice, naming and checking the files, running with `--real`, and what stays on the machine. |
 | [Calibrate analysis](docs/research/2026-11-15-calibrate-analysis.md) | Task 1: what Calibrate covers and lacks, the free-model run, and the verdict. |
+| [Calibrate coverage](docs/research/2026-12-12-calibrate-coverage.md) | The coverage table, re-checked for the release. |
 | [`pipecat.evals` note](docs/research/2026-11-16-pipecat-evals-note.md) | What Pipecat's eval harness does and needs, and decision D14. |
 | [Knowledge graph](docs/kg/README.md) | `graph.yaml` plus generated Mermaid views of the pipeline, governance and milestones. |
 
@@ -497,14 +370,6 @@ CI runs on Ubuntu and Windows and installs ffmpeg. Unit and integration tests ne
 - **No secrets in git.** `.env` is gitignored, gitleaks runs in pre-commit and CI, and GitHub push protection is on. Agent URLs are stripped of credentials, query and fragment wherever Parakh stores or prints them.
 - **CPU only.** Local models run on CPU and never at the same time: every process that loads faster-whisper or Indic Parler-TTS holds one lock file, `.cache/locks/heavy-model.lock`.
 - **No emoji** in any tracked file, enforced by `tools/no_emoji.py`.
-
-## Relationship to Calibrate
-
-[Calibrate](https://github.com/ARTPARK-SAHAI-ORG/calibrate) (ARTPARK-SAHAI) is a Pipecat-based evaluation framework for text and voice agents. Task 1 reviewed its source and ran one of its text simulations on free models. It covers persona simulation, interruptions and mean latency. It does not cover telephone-channel degradation, script-tolerant code-mixed scoring for external agents, deterministic task success, latency distributions, or a voice path that runs on free tiers. Parakh is therefore a standalone tool that stays protocol-compatible with Calibrate ([analysis](docs/research/2026-11-15-calibrate-analysis.md)). This is a clean-room relationship: Calibrate is licensed CC-BY-SA-4.0, and no Calibrate code is copied into this repository. `tools/calibrate_eval/` contains only MIT code that imports a separately installed copy of `calibrate-agent` inside WSL, for the comparison run.
-
-## Relationship to `pipecat.evals`
-
-Pipecat 1.16 added `pipecat.evals`: scripted and simulated scenarios, a cached TTS user, an LLM judge, a suite runner, 40 ms paced user audio and `within_ms` latency budgets. It needs the bot to run Pipecat's eval transport and `EvalSerializer`, and it has no telephone degradation, no script-tolerant WER and no latency distributions. Parakh keeps its own call driver, which tests unmodified agents that serve Pipecat's standard protobuf serializer (decision D14). The two are complementary: `pipecat.evals` for behavioural checks, Parakh for the audio channel and Hinglish recognition ([note](docs/research/2026-11-16-pipecat-evals-note.md)).
 
 ## Contributing
 
