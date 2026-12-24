@@ -16,10 +16,10 @@ The clinic test agent ran with two speech-to-text setups: Groq's hosted `whisper
 
 - **The phone line matters more as it gets worse.** With Groq, loose WER goes from 2.5 % on a clean line to 17.0 % with 3 % packet loss. On `bad_line` neither setup recognises the caller.
 - **Background voices stop this agent.** Under `phone_noisy`, 8 of 12 calls across all languages ended before the caller's first turn, because the agent's voice detection takes the babble for speech.
-- **The agent almost never books the right appointment.** One of 58 calls passed the end-state check. Seven booked wrong details, and the rest booked nothing. The scripted caller cannot adapt, so this rate is partly the script's doing.
+- **The agent almost never books the right appointment.** In one of 58 calls the clinic's system held the right appointment at the end. Seven booked wrong details, and the rest booked nothing. The scripted caller cannot adapt, so this rate is partly the script's doing.
 - **Slow speech-to-text makes the agent interrupt itself.** 26 of 28 local calls have false barge-ins, against 6 of 30 with Groq.
 
-Loose WER is the mean over completed calls, so rows with few completed calls compare different scenarios. Each cell is one run per scenario. The figures describe one agent on one laptop against free tiers, not any provider.
+Loose WER is the mean over completed calls, so rows with few completed calls compare different scenarios. Latency p50 is the median over every answered turn, including turns of calls that did not complete. Each cell is one run per scenario. The figures describe one agent on one laptop against free tiers, not any provider.
 
 The [M5 runbook](../runbooks/run-m5.md) lists every run and explains the findings. Two runs are still to come: Kannada and Tamil under `bad_line` on the local setup. These tables come from `parakh summary` ([`summary.md`](m5-comparison/summary.md), [`summary.json`](m5-comparison/summary.json)):
 
@@ -117,8 +117,6 @@ The same clinic agent, run through all five presets in batches of back-to-back c
 - **Barge-in works.** In `clinic-bargein-hinglish-01` (batch `e4935d41`) the caller cut in 1200 ms into the agent's reply. The agent stopped in 362 ms on `clean` and 419 ms on `phone`, both through Pipecat's interruption frame, with no false barge-ins; loose WER was 10.0 % and 3.3 %.
 - **Variation between runs is large.** The same preset completed in one batch and timed out in the next, once on an empty LLM reply and once on a reply that needed two tool calls and took about 9 s. Compare batches, not single runs. Seven runs used 54 STT and 63 LLM requests, with no rate-limit error.
 
-The two WER figures differ because the final normaliser has rules learned from these transcripts, and the slow-caller scenario had its references fixed after the run. The 6.3 % figure uses both, so it is optimistic for these exact transcripts; the 10.9 % figure is what the normaliser of the time scored.
-
 These numbers come from one agent on one laptop against free tiers; they show what Parakh measures and are not a benchmark of any provider.
 
 ## Results from the Hinglish pack (M3a)
@@ -135,6 +133,8 @@ All 14 scenarios of [`scenarios/hinglish/`](../../scenarios/hinglish/) ran again
 | Agent LLM use | 811 tokens per request (88,430 tokens over 109 requests) |
 | Judge use | 20 judged runs, 21,319 tokens, 1 attempt each, no fallback |
 | HTTP 429 or 402 | none |
+
+The two WER figures differ because the final normaliser has rules learned from these transcripts, and the slow-caller scenario had its references fixed after the run. The 6.3 % figure uses both, so it is optimistic for these exact transcripts; the 10.9 % figure is what the normaliser of the time scored.
 
 - **Recognition is not the weak part; the agent's handling is.** Loose WER is low, yet the agent rarely finishes a booking correctly. Whisper writes `साढ़े` as `साधे`, and the agent's LLM books "साधे 11" as 11:00 instead of 11:30. Whisper also splits, drops or repeats phone digits, and the agent then asks again until the call ends. It books without reading the details back in 12 of 14 calls. WER alone cannot show this; the judge's flags `wrong_details`, `repeated_question` and `no_confirmation` do.
 - **The caller can talk over the agent.** The agent's TTS splits a reply at `डॉ.` and the next sentence takes over 800 ms to synthesise, so the 800 ms end-of-turn rule fires mid-reply (EC-88).

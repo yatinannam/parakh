@@ -32,6 +32,12 @@ limits: { max_turns: 12, response_timeout_s: 15, call_timeout_s: 180 }
 
 | Field | Meaning |
 |---|---|
+| `schema_version` | Always `1`. |
+| `id` | Unique name of the scenario; it appears in reports and names recordings. |
+| `title` | One line for people. |
+| `language` | `hi-en`, `kn-en`, `ta-en`, `hi` or `en`. It picks the scoring rules. |
+| `domain` | Free text; `clinic` in every scenario of this pack. |
+| `turns` | What the caller says, in order. Each turn has a `say`, and may have a `ref` and a `barge_in`. |
 | `say` | Text the caller's TTS speaks, in the script the voice reads best. |
 | `ref` | Reference transcript for WER. Defaults to `say`. |
 | `clock` | Frozen "now" for the scenario, with a timezone offset. The clinic agent reads the same value from its own `config.yaml`, and with `run --hms` Parakh also sends it to the HMS on reset, so the HMS refuses past slots. |

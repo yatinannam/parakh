@@ -25,13 +25,20 @@ uv run --group agent python -m agents.clinic_agent --profile hi --hms http://127
 uv run parakh run scenarios/hinglish/clinic-book-hinglish-01.yaml scenarios/hinglish/clinic-bargein-hinglish-01.yaml scenarios/hinglish/clinic-hindi-numbers-hinglish-01.yaml scenarios/hinglish/clinic-english-heavy-hinglish-01.yaml --agent ws://127.0.0.1:8765 --hms http://127.0.0.1:8770 --preset clean --runs-dir runs/m5-compare/groq
 ```
 
-For the other setup, add `--stt local` to the agent and use `--runs-dir runs/m5-compare/local`. Use `--profile kn` and `--profile ta` for the Kannada and Tamil scenarios. Then build the tables:
+Repeat the last command for each of the other four presets, or pass `--preset all` if the day's quota allows it. For the Kannada and Tamil scenarios, stop the agent, start it with `--profile kn` or `--profile ta`, and run:
+
+```
+uv run parakh run scenarios/kannada_en/clinic-book-kannada-01.yaml --agent ws://127.0.0.1:8765 --hms http://127.0.0.1:8770 --preset clean --runs-dir runs/m5-compare/groq
+uv run parakh run scenarios/tamil_en/clinic-book-tamil-01.yaml --agent ws://127.0.0.1:8765 --hms http://127.0.0.1:8770 --preset clean --runs-dir runs/m5-compare/groq
+```
+
+For the other setup, add `--stt local` to the agent and use `--runs-dir runs/m5-compare/local`. Then build the tables:
 
 ```
 uv run parakh summary runs/m5-compare --out docs/results/m5-comparison
 ```
 
-A run that ends `rate_limited` did not measure the agent. The summary leaves it out and counts it, and `--resume runs/m5-compare/<setup>/<batch_id>` runs it again.
+A run that ends `rate_limited` did not measure the agent. The summary leaves it out and counts it, and `--resume runs/m5-compare/<setup>/<batch_id>` runs it again. A single run (one scenario, one preset) has no batch to resume: run the same command again, and the summary uses the newer report.
 
 ## 3. Every run
 
@@ -118,7 +125,7 @@ A run that ends `rate_limited` did not measure the agent. The summary leaves it 
 
 The 58 runs and the 5 rate-limited ones used 355 agent LLM requests and 336,769 tokens: 172 requests for `groq` and 183 for `local`. The judge used 54,264 tokens.
 
-On 2026-12-12 the free account served 204 agent requests in one evening. On 2026-12-23 it stopped at 100, and the response headers gave 100 requests a day for the agent's model, the judge's model and Whisper, refilled at one every 14 min 24 s. A completed call made 6 to 12 agent requests. Five local runs ended `rate_limited` and were run again.
+On 2026-12-12 the free account served 204 agent requests in one evening. On 2026-12-23 it stopped at 100, and the response headers gave 100 requests a day for the agent's model, the judge's model and Whisper, refilled at one every 14 min 24 s. A completed call made 5 to 12 agent requests, 7.4 on average. Five local runs ended `rate_limited` and were run again.
 
 ## 6. Run log
 

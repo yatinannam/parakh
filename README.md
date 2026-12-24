@@ -10,14 +10,14 @@ Voice agents built for Indian callers break in ways that generic tests do not sh
 
 ![Parakh comparison page: one Hinglish booking call under five phone-line presets](docs/images/compare.png)
 
-*One Hinglish booking call against the clinic test agent, from a clean line to a bad one. Loose WER accepts either script; strict WER does not. The task fails in every column, because the agent booked wrong details or nothing.*
+*One Hinglish booking call against the clinic test agent, from a clean line to a bad one. WER is the word error rate: loose WER accepts either script, strict WER does not. The booking fails in every column, because the agent booked wrong details or nothing.*
 
 ## What Parakh measures
 
 | Measure | How |
 |---|---|
 | Recognition accuracy | Word error rate on the agent's own transcript of the caller, strict and script-tolerant (Devanagari, Kannada or Tamil script against Roman, number words against digits, spelling variants). |
-| Response latency | Per turn, from the caller's speech end to the agent's first audible audio: p50, p90, p95 and max. |
+| Response latency | Per turn, from the caller's speech end to the agent's first audible audio: the median (p50), p90, p95 and maximum. |
 | Interruptions | How long the agent keeps talking after the caller cuts in, whether it yields at all, and false barge-ins. |
 | Task success | The appointment the agent really booked in a mock hospital system, compared with the one the caller asked for. |
 | Conversation quality | An advisory LLM judge: understanding, language match, interruption handling, task progress, politeness. |
@@ -38,10 +38,10 @@ The clinic test agent ran with two speech-to-text setups: Groq's hosted `whisper
 
 - **The phone line matters more as it gets worse.** With Groq, loose WER goes from 2.5 % on a clean line to 17.0 % with 3 % packet loss. On `bad_line` neither setup recognises the caller.
 - **Background voices stop this agent.** Under `phone_noisy`, 8 of 12 calls across all languages ended before the caller's first turn, because the agent's voice detection takes the babble for speech.
-- **The agent almost never books the right appointment.** One of 58 calls passed the end-state check. Seven booked wrong details, and the rest booked nothing. The scripted caller cannot adapt, so this rate is partly the script's doing.
+- **The agent almost never books the right appointment.** In one of 58 calls the clinic's system held the right appointment at the end. Seven booked wrong details, and the rest booked nothing. The scripted caller cannot adapt, so this rate is partly the script's doing.
 - **Slow speech-to-text makes the agent interrupt itself.** 26 of 28 local calls have false barge-ins, against 6 of 30 with Groq.
 
-Loose WER is the mean over completed calls, so rows with few completed calls compare different scenarios. Each cell is one run per scenario. The figures describe one agent on one laptop against free tiers, not any provider.
+Loose WER is the mean over completed calls, so rows with few completed calls compare different scenarios. Latency p50 is the median over every answered turn, including turns of calls that did not complete. Each cell is one run per scenario. The figures describe one agent on one laptop against free tiers, not any provider.
 
 The [results page](docs/results/README.md) has the Kannada and Tamil tables, every earlier result and the caveats. The [M5 runbook](docs/runbooks/run-m5.md) lists every run.
 
@@ -68,7 +68,7 @@ Put the key in `.env`, which is gitignored. Copy `.env.example` to `.env` (`cp .
 uv run python -m tools.check_keys
 ```
 
-Start the clinic test agent in one terminal. It checks the key and its configured Groq models, loads Silero VAD, and is ready when the log shows `Starting websocket server on 127.0.0.1:8765` and `pipeline is now ready` (about 10 s on the first start).
+Start the clinic test agent in one terminal. It checks the key and its configured Groq models, loads the voice-activity detector (Silero VAD), and is ready when the log shows `Starting websocket server on 127.0.0.1:8765` and `pipeline is now ready` (about 10 s on the first start).
 
 ```
 uv run --group agent python -m agents.clinic_agent --port 8765
@@ -202,7 +202,7 @@ Errors found before a call starts (unknown preset, a URL that is not ws:// or ws
 
 ## Scenario format
 
-A scenario is a YAML file: the caller's voice and turns, a reference transcript for each turn, optional barge-in points, a frozen clock, and the appointment the call should produce. pydantic validates it. [Scenario format](docs/scenario-format.md) shows a complete example and describes every field.
+A scenario is a YAML file: the caller's voice and turns, a reference transcript for each turn, optional barge-in points, a frozen clock, and the appointment the call should produce. pydantic validates it. [Scenario format](docs/scenario-format.md) shows a complete example and describes the fields.
 
 ## How the measurement works
 
@@ -349,7 +349,7 @@ CI runs on Ubuntu and Windows and installs ffmpeg. Unit and integration tests ne
 | [docs/README.md](docs/README.md) | Index of all project documentation. |
 | [Design spec](docs/superpowers/specs/2026-11-15-parakh-design.md) | Goals, architecture, components, testing, CI, milestones, edge-case register, decisions. |
 | [How the measurement works](docs/how-it-works.md) | The pacer, the playback clock, turn-taking, latency, WER and the script-tolerant normaliser, with worked examples. |
-| [Scenario format](docs/scenario-format.md) | A complete scenario file and every field. |
+| [Scenario format](docs/scenario-format.md) | A complete scenario file and its fields. |
 | [Results](docs/results/README.md) | Every published result, by milestone, and the comparison run. |
 | [M1 runbook](docs/runbooks/run-m1.md) | Running the agent and the scenario, reading the report, troubleshooting, the run log. |
 | [M2 runbook](docs/runbooks/run-m2.md) | The five presets, batch runs, the comparison page, what the M2 runs showed, Groq requests per run, troubleshooting, the run log. |
