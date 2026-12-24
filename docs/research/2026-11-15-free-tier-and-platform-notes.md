@@ -30,6 +30,8 @@ Date: 2026-11-15. Figures marked "third-party" come from aggregator sites, not t
 | OpenRouter `:free` models | About 50 requests/day with < $10 lifetime credits, 20 RPM (third-party). | Varies by upstream provider. Synthetic data only. | No. |
 | edge-tts | Unofficial client for Microsoft Edge read-aloud. No key, no published quota. Has broken before when Microsoft changed its auth token. | Text goes to Microsoft. Synthetic text only. | No. |
 
+**Update 2026-12-23.** Groq's free limits fell. Response headers for this project's account give 100 requests a day for `openai/gpt-oss-20b`, `openai/gpt-oss-120b` and `whisper-large-v3-turbo`, refilled at one request every 14 min 24 s, and 8,000 tokens a minute for the chat models. Groq's page also lists 10 requests a minute, 200,000 tokens a day, and for Whisper 1,800 audio seconds an hour and 7,200 a day. The Groq row above is kept as it was read on 2026-11-15.
+
 Rule from CLAUDE.md: send only synthetic data to free-tier LLM APIs.
 
 ## Local models
@@ -39,6 +41,7 @@ Rule from CLAUDE.md: send only synthetic data to free-tier LLM APIs.
 
 ## Sources
 
+- [Groq rate limits](https://console.groq.com/docs/rate-limits), read 2026-12-23
 - [Groq free tier rate limits (third-party)](https://klymentiev.com/blog/groq-api-free-tier)
 - [Groq: Your data](https://console.groq.com/docs/your-data)
 - [Gemini API data logging and sharing](https://ai.google.dev/gemini-api/docs/logs-policy)
