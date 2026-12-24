@@ -144,6 +144,7 @@ nodes:
   - {id: doc_calibrate_coverage, type: doc, label: "Calibrate coverage (M5)", path: docs/research/2026-12-12-calibrate-coverage.md}
   - {id: doc_changelog, type: doc, label: "Changelog", path: CHANGELOG.md}
   - {id: doc_runbook_m5, type: doc, label: "M5 run runbook", path: docs/runbooks/run-m5.md}
+  - {id: doc_review_m5, type: doc, label: "M5 review", path: docs/reviews/2026-12-24-m5-review.md}
   - {id: doc_results, type: doc, label: "Results", path: docs/results/README.md}
   - {id: doc_how, type: doc, label: "How the measurement works", path: docs/how-it-works.md}
   - {id: doc_scenario_format, type: doc, label: "Scenario format", path: docs/scenario-format.md}
@@ -463,3 +464,4 @@ edges:
   - {from: setup_summary, to: doc_results, rel: produces}
   - {from: call_driver, to: doc_how, rel: documented_in}
   - {from: scenario, to: doc_scenario_format, rel: documented_in}
+  - {from: m5, to: doc_review_m5, rel: documented_in}

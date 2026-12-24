@@ -38,3 +38,4 @@
 | [`reviews/2026-11-24-m3a-review.md`](reviews/2026-11-24-m3a-review.md) | M3a review: per-task outcomes, the final review and its fix wave, rulings, deferred findings (M3b start and later). |
 | [`reviews/2026-12-08-m3b-review.md`](reviews/2026-12-08-m3b-review.md) | M3b review: per-task outcomes (Parler benchmarked and not adopted), the final review and its fix wave, rulings R1 to R27, deferred findings (before Parler, resolved, later), live-run notes. |
 | [`reviews/2026-12-09-m4-review.md`](reviews/2026-12-09-m4-review.md) | M4 review: per-task outcomes, the CI help-test fix, the final review and its fix wave, rulings R1 to R19, the e2e outcome (hosted runs skip; the local smoke run passes, D24), deferred findings, live-run notes. |
+| [`reviews/2026-12-24-m5-review.md`](reviews/2026-12-24-m5-review.md) | M5 review: per-task outcomes, the final review and its fix wave, rulings R1 to R10, deferred findings, live-run notes. |
