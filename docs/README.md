@@ -5,6 +5,9 @@
 | [`../CLAUDE.md`](../CLAUDE.md) | Project brief and hard constraints. |
 | [`../CONTRIBUTING.md`](../CONTRIBUTING.md) | Working rules: the Calibrate clean-room rule, hard constraints, workflow, supply-chain pins. |
 | [`../CHANGELOG.md`](../CHANGELOG.md) | What each release contains. |
+| [`results/README.md`](results/README.md) | Every published result: the M5 comparison run first, then the earlier milestones. |
+| [`how-it-works.md`](how-it-works.md) | How the measurement works: pacer, playback clock, turn-taking, latency, WER, the normaliser. |
+| [`scenario-format.md`](scenario-format.md) | A complete scenario file and every field. |
 | [`superpowers/specs/2026-11-15-parakh-design.md`](superpowers/specs/2026-11-15-parakh-design.md) | Full design: architecture, components, testing, CI, milestones, edge-case register, decisions. |
 | [`superpowers/plans/2026-11-15-m0-foundations.md`](superpowers/plans/2026-11-15-m0-foundations.md) | M0 plan: repo hygiene, tools, CI, Task 1 run. Later milestones add one plan each to [`superpowers/plans/`](superpowers/plans/). |
 | [`superpowers/plans/2026-11-16-m1-mvp.md`](superpowers/plans/2026-11-16-m1-mvp.md) | M1 plan: scenario, caller TTS, call driver, latency, script-tolerant WER, report, CLI, clinic test agent. |
@@ -28,6 +31,7 @@
 | [`runbooks/run-m3a.md`](runbooks/run-m3a.md) | M3a run: the 14-scenario Hinglish pack, the judge, resume, measured Groq use, what the runs showed, judge calibration, troubleshooting, run log. |
 | [`runbooks/run-m3b.md`](runbooks/run-m3b.md) | M3b run: the Kannada-English and Tamil-English packs, agent profiles, measured Groq use, what the runs showed (EC-92), normaliser feedback, judge spot check and the `judge-v2` trial, real recordings against synthetic runs through local STT, local STT speed, the Parler benchmark (not adopted), troubleshooting, run log. |
 | [`runbooks/run-m4.md`](runbooks/run-m4.md) | M4 run: the mock HMS, the agent with `--hms`, task success, the threshold flags, the e2e workflow, the first pack run with the HMS, troubleshooting, run log. |
+| [`runbooks/run-m5.md`](runbooks/run-m5.md) | M5 comparison run: setups, how to repeat it, every run, what the runs show, Groq use and limits, run log. |
 | [`reviews/2026-11-16-m0-review.md`](reviews/2026-11-16-m0-review.md) | M0 code review: findings fixed, minors deferred, rulings. |
 | [`reviews/2026-11-17-m1-review.md`](reviews/2026-11-17-m1-review.md) | M1 review: per-task outcomes, final review fixes, rulings, deferred findings, live-run notes. |
 | [`reviews/2026-11-21-m2-review.md`](reviews/2026-11-21-m2-review.md) | M2 review: per-task outcomes, the final review and its fixes, rulings, deferred findings (M3 start and later). |
