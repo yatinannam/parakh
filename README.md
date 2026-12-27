@@ -38,8 +38,8 @@ The clinic test agent ran with two speech-to-text setups: Groq's hosted `whisper
 
 - **The phone line matters more as it gets worse.** With Groq, loose WER goes from 2.5 % on a clean line to 17.0 % with 3 % packet loss. On `bad_line` neither setup recognises the caller.
 - **Background voices stop this agent.** Under `phone_noisy`, 8 of 12 calls across all languages ended before the caller's first turn, because the agent's voice detection takes the babble for speech.
-- **The agent almost never books the right appointment.** In one of 58 calls the clinic's system held the right appointment at the end. Seven booked wrong details, and the rest booked nothing. The scripted caller cannot adapt, so this rate is partly the script's doing.
-- **Slow speech-to-text makes the agent interrupt itself.** 26 of 28 local calls have false barge-ins, against 6 of 30 with Groq.
+- **The agent almost never books the right appointment.** In one of 60 calls the clinic's system held the right appointment at the end. Seven booked wrong details, and the rest booked nothing. The scripted caller cannot adapt, so this rate is partly the script's doing.
+- **Slow speech-to-text makes the agent interrupt itself.** 27 of 30 local calls have false barge-ins, against 6 of 30 with Groq.
 
 Loose WER is the mean over completed calls, so rows with few completed calls compare different scenarios. Latency p50 is the median over every answered turn, including turns of calls that did not complete. Each cell is one run per scenario. The figures describe one agent on one laptop against free tiers, not any provider.
 
@@ -287,7 +287,7 @@ Pipecat 1.16 added `pipecat.evals`: scripted and simulated scenarios, a cached T
 | M3a | Hinglish pack of 14 scenarios, normaliser hardened on 269 golden pairs, quota guard and resume, advisory LLM judge | Complete (2026-11-23) |
 | M3b | Kannada-English and Tamil-English scenarios, a small real-recording set, the Indic Parler-TTS benchmark, the heavy-model lock | Complete (2026-12-09); Parler benchmarked and not adopted (D21) |
 | M4 | Mock hospital management system and end-state adapter for deterministic task success; threshold flags; end-to-end CI workflow | Complete (2026-12-09). Hosted e2e runs skip because edge-tts refuses GitHub's runners, so the smoke plan runs on the laptop (D24) |
-| M5 | Public release: scenario pack, comparison run across presets and agent setups | In progress: built and reviewed; 58 of 60 comparison runs done, release 0.1.0 next |
+| M5 | Public release: scenario pack, comparison run across presets and agent setups | Complete (2026-12-27), released as [0.1.0](https://github.com/yatinannam/parakh/releases/tag/v0.1.0) |
 
 ## Repository layout
 

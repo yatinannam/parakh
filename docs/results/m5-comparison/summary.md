@@ -27,6 +27,7 @@
 | phone_noisy | whisper-large-v3-turbo / openai/gpt-oss-20b | 0/1 | n/a | n/a | n/a | 0/1 | n/a |
 | phone_lossy | local:faster-whisper-small / openai/gpt-oss-20b | 1/1 | 85.0 % | 6542 / 8498 ms (n=4) | n/a | 0/1 | 1.8 |
 | phone_lossy | whisper-large-v3-turbo / openai/gpt-oss-20b | 1/1 | 60.0 % | 3148 / 5152 ms (n=4) | n/a | 0/1 | 1.5 |
+| bad_line | local:faster-whisper-small / openai/gpt-oss-20b | 0/1 | n/a | 8060 / 9188 ms (n=2) | n/a | 0/1 | 2.2 |
 | bad_line | whisper-large-v3-turbo / openai/gpt-oss-20b | 0/1 | n/a | 5239 / 8395 ms (n=2) | n/a | 0/1 | 1.8 |
 
 ### ta-en
@@ -41,6 +42,7 @@
 | phone_noisy | whisper-large-v3-turbo / openai/gpt-oss-20b | 0/1 | n/a | n/a | n/a | 0/1 | n/a |
 | phone_lossy | local:faster-whisper-small / openai/gpt-oss-20b | 1/1 | 77.8 % | 3913 / 7439 ms (n=4) | n/a | 0/1 | 2.0 |
 | phone_lossy | whisper-large-v3-turbo / openai/gpt-oss-20b | 1/1 | 14.3 % (2 turns left out) | 6482 / 10545 ms (n=4) | n/a | 0/1 | 2.0 |
+| bad_line | local:faster-whisper-small / openai/gpt-oss-20b | 0/1 | n/a | 4648 / 6920 ms (n=2) | n/a | 0/1 | 2.2 |
 | bad_line | whisper-large-v3-turbo / openai/gpt-oss-20b | 1/1 | 66.7 % | 4610 / 8120 ms (n=4) | n/a | 0/1 | 3.8 |
 
 Loose WER is the mean over completed runs, without the turns transcribed in a script Parakh cannot compare (shown as left out). Latency pools every answered turn, n in all, including turns of runs that did not complete. Stop p50 is the median over barge-in turns where the agent yielded. Task pass counts every run in the cell with an expected booking. Judge mean covers the runs the judge rated. Each cell uses the newest report per scenario, preset and setup.

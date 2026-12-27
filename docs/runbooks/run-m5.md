@@ -13,7 +13,7 @@ Six scenarios, five phone-line presets and two agent setups: the comparison that
 - **Scenarios:** `clinic-book-hinglish-01`, `clinic-bargein-hinglish-01`, `clinic-hindi-numbers-hinglish-01`, `clinic-english-heavy-hinglish-01`, `clinic-book-kannada-01`, `clinic-book-tamil-01`.
 - **Presets:** `clean`, `phone`, `phone_noisy`, `phone_lossy`, `bad_line`.
 - One run per cell, 60 in all, each with the mock HMS and the advisory judge.
-- **Dates:** day 1 was 2026-12-12 (`clean`, `phone`, `phone_noisy`, both setups). `phone_lossy` and `bad_line` ran on 2026-12-23 for `groq`, and on 2026-12-24 for `local`. Groq cut its free limits during the run (section 5), so the two setups did not always run a preset on the same day.
+- **Dates:** day 1 was 2026-12-12 (`clean`, `phone`, `phone_noisy`, both setups). `phone_lossy` and `bad_line` ran on 2026-12-23 for `groq`, and on 2026-12-24 for `local`, with the last two calls (Kannada and Tamil under `bad_line`) on 2026-12-27. Groq cut its free limits during the run (section 5), so the two setups did not always run a preset on the same day.
 
 ## 2. How to repeat it
 
@@ -88,10 +88,12 @@ A run that ends `rate_limited` did not measure the agent. The summary leaves it 
 | local | `clinic-book-kannada-01` | `phone` | `ff813879` | `completed` | 100.0 % | 7975 ms | fail | 2.2 |
 | local | `clinic-book-kannada-01` | `phone_noisy` | `c01be5c1` | `turn_timeout` | n/a | n/a | fail | n/a |
 | local | `clinic-book-kannada-01` | `phone_lossy` | `0577e3dd` | `completed` | 85.0 % | 6542 ms | fail | 1.8 |
+| local | `clinic-book-kannada-01` | `bad_line` | `b4d2d4f4` | `turn_timeout` | 100.0 % | 8060 ms | fail | 2.2 |
 | local | `clinic-book-tamil-01` | `clean` | `726e1bab` | `completed` | 72.2 % | 6206 ms | fail | 3.0 |
 | local | `clinic-book-tamil-01` | `phone` | `cc6f7530` | `turn_timeout` | 77.8 % | 6056 ms | fail | 2.5 |
 | local | `clinic-book-tamil-01` | `phone_noisy` | `4e8a2081` | `turn_timeout` | n/a | n/a | fail | n/a |
 | local | `clinic-book-tamil-01` | `phone_lossy` | `599b187a` | `completed` | 77.8 % | 3913 ms | fail | 2.0 |
+| local | `clinic-book-tamil-01` | `bad_line` | `6d6bb7a7` | `turn_timeout` | 94.4 % | 4648 ms | fail | 2.2 |
 | local | `clinic-english-heavy-hinglish-01` | `clean` | `b25181b9` | `completed` | 28.6 % | 3174 ms | fail | 1.8 |
 | local | `clinic-english-heavy-hinglish-01` | `phone` | `33dbe151` | `completed` | 31.4 % | 5069 ms | fail | 3.2 |
 | local | `clinic-english-heavy-hinglish-01` | `phone_noisy` | `817dbdb6` | `turn_timeout` | n/a | 3576 ms | fail | 2.0 |
@@ -103,8 +105,6 @@ A run that ends `rate_limited` did not measure the agent. The summary leaves it 
 | local | `clinic-hindi-numbers-hinglish-01` | `phone_lossy` | `3d43dae2` | `completed` | 44.4 % | 5968 ms | fail | 2.5 |
 | local | `clinic-hindi-numbers-hinglish-01` | `bad_line` | `4e3eb39a` | `completed` | 118.5 % | 6236 ms | fail | 2.0 |
 
-**Still to run:** `clinic-book-kannada-01` and `clinic-book-tamil-01` under `bad_line` on the `local` setup, so 58 of the 60 runs are in the table.
-
 "Left out" is the number of turns that Whisper wrote in Urdu script, which loose WER cannot score (EC-41).
 
 ## 4. What the runs show
@@ -114,16 +114,16 @@ A run that ends `rate_limited` did not measure the agent. The summary leaves it 
 - **The Tamil figures for Groq look better than they are.** The 14.3 % under `phone` and `phone_lossy` leaves out 2 of 4 turns, which Whisper wrote partly in Urdu script. It covers 7 of 18 reference words.
 - **Babble stops the agent (EC-25).** 9 of the 12 `phone_noisy` calls ended `turn_timeout`, and 8 of those never reached the caller's first turn.
 - **`bad_line` defeats recognition on both setups.** Every loose WER there is above 55 %, whether or not the call completed.
-- **Task success: 1 of 58.** The Hindi-numbers call passed under `phone_noisy` with Groq. Seven calls booked a wrong time, date or phone number (5 with Groq, 2 local). Fifty booked nothing.
+- **Task success: 1 of 60.** The Hindi-numbers call passed under `phone_noisy` with Groq. Seven calls booked a wrong time, date or phone number (5 with Groq, 2 local). The other 52 booked nothing.
 - **The agent yields to a barge-in quickly.** In the 8 calls that reached the barge-in, it stopped in 110 to 398 ms.
 
 - **Slow speech-to-text makes the agent interrupt itself.** faster-whisper on this CPU often finishes the second half of a caller's turn after the agent has begun to answer. Pipecat's `TranscriptionUserTurnStartStrategy` reads the late transcript as a new caller turn and cuts the agent's own reply. In the Hindi agent logs of 2026-12-12 this happened 28 times with local speech-to-text and once with Groq. Parakh reports each as a false barge-in, and nearly every local run has some, even under `clean`.
-- **No transcript crossed into the next call (EC-93).** On the 28 local calls, no first turn holds words from the call before it.
+- **No transcript crossed into the next call (EC-93).** On the 30 local calls, no first turn holds words from the call before it.
 - **One latency figure is too low.** In local run `817dbdb6` the agent was still speaking its greeting when the caller finished turn 1, so Parakh measured a 27 ms "reply". Scoring was not changed during the comparison.
 
 ## 5. Groq use and limits
 
-The 58 runs and the 5 rate-limited ones used 355 agent LLM requests and 336,769 tokens: 172 requests for `groq` and 183 for `local`. The judge used 54,264 tokens.
+The 60 runs and the 5 rate-limited ones used 363 agent LLM requests and 343,897 tokens: 172 requests for `groq` and 191 for `local`. The judge used 56,128 tokens.
 
 On 2026-12-12 the free account served 204 agent requests in one evening. On 2026-12-23 it stopped at 100, and the response headers gave 100 requests a day for the agent's model, the judge's model and Whisper, refilled at one every 14 min 24 s. A completed call made 5 to 12 agent requests, 7.4 on average. Five local runs ended `rate_limited` and were run again.
 
@@ -134,3 +134,4 @@ On 2026-12-12 the free account served 204 agent requests in one evening. On 2026
 - **2026-12-23, `groq`:** batches `3a2084ea`, `31de910c` (Hinglish), `124c4c21` (Kannada), `d187ca70` (Tamil).
 - **2026-12-23, `local`:** batch `d7423cdc` ended `rate_limited` on all four runs.
 - **2026-12-24, `local`:** `d7423cdc` resumed, four completed. Kannada `0577e3dd`. Tamil `faabc14b` ended `rate_limited` and ran again as `599b187a`. Hinglish `bad_line` batch `81d992af`.
+- **2026-12-27, `local`:** Kannada `b4d2d4f4` and Tamil `6d6bb7a7` under `bad_line`; both ended `turn_timeout`.
